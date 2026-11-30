@@ -7,7 +7,8 @@ import { recordDiagnostic } from './diagnostics';
 import { supabase } from './supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCurrentLanguage, type Language } from './i18n';
-export const GOOGLE_SCOPES=['openid','email','profile','https://www.googleapis.com/auth/calendar.events','https://www.googleapis.com/auth/calendar.calendarlist.readonly','https://www.googleapis.com/auth/tasks'].join(' ');
+export const GOOGLE_DRIVE_APPDATA_SCOPE='https://www.googleapis.com/auth/drive.appdata';
+export const GOOGLE_SCOPES=['openid','email','profile','https://www.googleapis.com/auth/calendar.events','https://www.googleapis.com/auth/calendar.calendarlist.readonly','https://www.googleapis.com/auth/tasks',GOOGLE_DRIVE_APPDATA_SCOPE].join(' ');
 export type GoogleSyncRange={startYear:number;endYear:number;labelStart:string;labelEnd:string;years:number[];startDate:string;endDate:string};
 export type GoogleCalendar={id:string;google_calendar_id:string;summary:string;description?:string|null;background_color?:string|null;foreground_color?:string|null;access_role:string;primary_calendar:boolean;selected:boolean;is_default:boolean};
 export type GoogleTaskList={id:string;google_task_list_id:string;title:string;selected:boolean;is_default:boolean};
@@ -62,6 +63,8 @@ export async function syncGoogleRemote(){
   }
   return syncGoogleTasksIncremental();
 }export async function syncGoogleTasksIncremental(){if(syncInFlight){recordDiagnostic('google-tasks-background-sync-skipped-full-sync-in-flight');return null;}if(taskIncrementalInFlight)return taskIncrementalInFlight;taskIncrementalInFlight=invoke({action:'sync-tasks-incremental'}).finally(()=>{taskIncrementalInFlight=null;});return taskIncrementalInFlight;}
+export async function saveGoogleAppDataBackup(backup:unknown){return invoke({action:'settings-backup-save',backup},0);}
+export async function loadGoogleAppDataBackup():Promise<unknown>{const result=await invoke({action:'settings-backup-load'},0);return result?.backup;}
 export async function disconnectGoogleWorkspace(){return invoke({action:'disconnect'});}export async function setSyncRange(startDate:string|null,endDate:string|null){return invoke({action:'set-sync-range',startDate,endDate});}export function friendlyCalendarName(name:string,ownEmail?:string|null,language:Language=getCurrentLanguage()){
 
   const normalized=name.trim().toLowerCase();
