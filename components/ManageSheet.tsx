@@ -170,7 +170,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
         scheduledAt: kind === 'event' ? when : undefined,
         dueAt: kind !== 'event' ? when : undefined,
       };
-      if (repeat === 'none' && (item.recurrenceRule || item.recurrenceSeriesId)) await stopRecurrenceSeries(item.id);
+      if(!kindChanged&&repeat==='none'&&(item.recurrenceRule||item.recurrenceSeriesId))await stopRecurrenceSeries(item.id);
       if(kindChanged)await convertCommitmentKind(updated);else await updateCommitment(updated);
       if(kind==='task'&&updated.recurrenceRule){
         const occurrences=buildRecurrenceOccurrences(updated,createUuid);
