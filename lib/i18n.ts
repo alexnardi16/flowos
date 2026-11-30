@@ -175,6 +175,47 @@ Object.assign(translations.en,{'Prima di ogni operazione AI viene richiesta una 
 Object.assign(translations.fr,{'Prima di ogni operazione AI viene richiesta una conferma. In base alla funzione, possono essere inviati al provider selezionato la trascrizione vocale e i titoli delle attività, il titolo e la data di un’occasione personale, la richiesta di ricerca oppure il destinatario e il contesto del messaggio. Note e descrizioni delle attività non vengono inviate dai comandi vocali e dalle occasioni personali.':'Chaque opération IA demande une confirmation avant l’envoi. Selon la fonction, le fournisseur sélectionné peut recevoir la transcription vocale et les titres des activités, le titre et la date d’une occasion, une demande de recherche, ou le destinataire et le contexte du message. Les commandes vocales et les occasions personnelles n’envoient ni notes ni descriptions des activités.'});
 Object.assign(translations.es,{'Prima di ogni operazione AI viene richiesta una conferma. In base alla funzione, possono essere inviati al provider selezionato la trascrizione vocale e i titoli delle attività, il titolo e la data di un’occasione personale, la richiesta di ricerca oppure il destinatario e il contesto del messaggio. Note e descrizioni delle attività non vengono inviate dai comandi vocali e dalle occasioni personali.':'Cada operación de IA solicita confirmación antes de enviar datos. Según la función, el proveedor seleccionado puede recibir la transcripción de voz y los títulos de las actividades, el título y la fecha de una ocasión, una solicitud de investigación, o el destinatario y el contexto del mensaje. Los comandos de voz y las ocasiones personales no envían notas ni descripciones de actividades.'});
 
+Object.assign(translations.it,{
+ 'Connessione AI verificata. Il modello ha risposto correttamente.':'Connessione AI verificata. Il modello ha risposto correttamente.',
+ 'Inserisci una richiesta.':'Inserisci una richiesta.',
+ 'Descrivi il contesto e le informazioni da includere.':'Descrivi il contesto e le informazioni da includere.',
+ 'Es. Analizza le prospettive delle batterie allo stato solido':'Es. Analizza le prospettive delle batterie allo stato solido',
+ 'Es. Confronta due prodotti specifici e indica i modelli esatti':'Es. Confronta due prodotti specifici e indica i modelli esatti',
+ 'Es. Nome e cognome oppure ruolo del recruiter':'Es. Nome e cognome oppure ruolo del recruiter',
+ 'Spiega liberamente cosa vuoi comunicare, i fatti e i dettagli utili...':'Spiega liberamente cosa vuoi comunicare, i fatti e i dettagli utili...',
+ 'Es. Follow-up dopo il colloquio':'Es. Follow-up dopo il colloquio'
+});
+Object.assign(translations.en,{
+ 'Connessione AI verificata. Il modello ha risposto correttamente.':'AI connection verified. The model responded successfully.',
+ 'Inserisci una richiesta.':'Enter a request.',
+ 'Descrivi il contesto e le informazioni da includere.':'Describe the context and information to include.',
+ 'Es. Analizza le prospettive delle batterie allo stato solido':'E.g. Analyze the outlook for solid-state batteries',
+ 'Es. Confronta due prodotti specifici e indica i modelli esatti':'E.g. Compare two specific products and include their exact model names',
+ 'Es. Nome e cognome oppure ruolo del recruiter':'E.g. Recruiter name or role',
+ 'Spiega liberamente cosa vuoi comunicare, i fatti e i dettagli utili...':'Explain what you want to communicate, including relevant facts and details...',
+ 'Es. Follow-up dopo il colloquio':'E.g. Follow-up after the interview'
+});
+Object.assign(translations.fr,{
+ 'Connessione AI verificata. Il modello ha risposto correttamente.':'Connexion IA vérifiée. Le modèle a répondu correctement.',
+ 'Inserisci una richiesta.':'Saisissez une demande.',
+ 'Descrivi il contesto e le informazioni da includere.':'Décrivez le contexte et les informations à inclure.',
+ 'Es. Analizza le prospettive delle batterie allo stato solido':'Ex. Analysez les perspectives des batteries à l’état solide',
+ 'Es. Confronta due prodotti specifici e indica i modelli esatti':'Ex. Comparez deux produits précis et indiquez leurs modèles exacts',
+ 'Es. Nome e cognome oppure ruolo del recruiter':'Ex. Nom du recruteur ou fonction',
+ 'Spiega liberamente cosa vuoi comunicare, i fatti e i dettagli utili...':'Expliquez librement ce que vous souhaitez communiquer, avec les faits et détails utiles...',
+ 'Es. Follow-up dopo il colloquio':'Ex. Suivi après l’entretien'
+});
+Object.assign(translations.es,{
+ 'Connessione AI verificata. Il modello ha risposto correttamente.':'Conexión de IA verificada. El modelo ha respondido correctamente.',
+ 'Inserisci una richiesta.':'Introduce una solicitud.',
+ 'Descrivi il contesto e le informazioni da includere.':'Describe el contexto y la información que se debe incluir.',
+ 'Es. Analizza le prospettive delle batterie allo stato solido':'Ej. Analiza las perspectivas de las baterías de estado sólido',
+ 'Es. Confronta due prodotti specifici e indica i modelli esatti':'Ej. Compara dos productos concretos e indica sus modelos exactos',
+ 'Es. Nome e cognome oppure ruolo del recruiter':'Ej. Nombre o cargo del reclutador',
+ 'Spiega liberamente cosa vuoi comunicare, i fatti e i dettagli utili...':'Explica libremente lo que quieres comunicar, con los hechos y detalles útiles...',
+ 'Es. Follow-up dopo il colloquio':'Ej. Seguimiento después de la entrevista'
+});
+
 export function t(key:string,params?:Record<string,string|number>,language:Language=currentLanguage){return interpolate(translations[language][key]??key,params);}
 export function getCurrentLanguage():Language{return currentLanguage;}
 export function localeForLanguage(language:Language=currentLanguage){return language==='it'?'it-IT':language==='fr'?'fr-FR':language==='es'?'es-ES':'en-US';}
