@@ -50,6 +50,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   const stopRecurrenceSeries = useFlowStore((state) => state.stopRecurrenceSeries);
   const removeOnlyFromFlowOS = useFlowStore((state) => state.removeOnlyFromFlowOS);
   const removeAlsoFromGoogle = useFlowStore((state) => state.removeAlsoFromGoogle);
+  const detachGoogleResourceForKindChange = useFlowStore((state) => state.detachGoogleResourceForKindChange);
   const removeSeriesFromGoogle = useFlowStore((state) => state.removeSeriesFromGoogle);
   const syncItemToGoogleNow = useFlowStore((state) => state.syncItemToGoogleNow);
   const [calendars, setCalendars] = useState<GoogleCalendar[]>([]);
@@ -120,10 +121,10 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
 
   function setDurationFields(total:number){const safe=Math.max(1,Math.round(total));setDays(String(Math.floor(safe/1440)));setHours(String(Math.floor((safe%1440)/60)));setMinutes(String(safe%60));}
   function setEndFromDuration(total=Math.max(1,(Number(days)||0)*1440+(Number(hours)||0)*60+(Number(minutes)||0)),startIso?:string,utc=allDay){const start=startIso??combine(dateStr,timeStr,utc);if(!start)return;const end=new Date(new Date(start).getTime()+Math.max(1,total)*60000);const y=utc?end.getUTCFullYear():end.getFullYear();const m=(utc?end.getUTCMonth():end.getMonth())+1;const d=utc?end.getUTCDate():end.getDate();const h=utc?end.getUTCHours():end.getHours();const min=utc?end.getUTCMinutes():end.getMinutes();setEndDate(String(y)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'));setEndTime(String(h).padStart(2,'0')+':'+String(min).padStart(2,'0'));}
-  function setDurationInput(field:'days'|'hours'|'minutes',value:string){const clean=value.replace(/\D/g,'');const nd=field==='days'?clean:days;const nh=field==='hours'?clean:hours;const nm=field==='minutes'?clean:minutes;if(field!=='days'&&Number(clean)>0)setAllDay(false);if(field==='days')setDays(clean);if(field==='hours')setHours(clean);if(field==='minutes')setMinutes(clean);const nextAllDay=allDay&&field==='days';const total=nextAllDay?Math.max(1,Number(nd)||1)*1440:Math.max(1,(Number(nd)||0)*1440+(Number(nh)||0)*60+(Number(nm)||0));setEndFromDuration(total,nextAllDay?combine(dateStr,timeStr,true):combine(dateStr,timeStr,false),nextAllDay);}
-  function toggleAllDay(value:boolean){setAllDay(value);if(value){const count=Math.max(1,Math.ceil((Number(days)||0)*1440+(Number(hours)||0)*60+(Number(minutes)||0))/1440);setDays(String(count));setHours('0');setMinutes('0');setEndFromDuration(count*1440,combine(dateStr,timeStr,true),true);}else{setEndFromDuration(undefined,combine(dateStr,timeStr,false),false);}}
+  function setDurationInput(field:'days'|'hours'|'minutes',value:string){const clean=value.replace(/\D/g,'');const nd=field==='days'?clean:days;const nh=field==='hours'?clean:hours;const nm=field==='minutes'?clean:minutes;const switchingToTimed=allDay&&field!=='days'&&Number(clean)>0;if(switchingToTimed)setAllDay(false);const effectiveDays=switchingToTimed?'0':nd;if(field==='days')setDays(clean);else if(switchingToTimed)setDays('0');if(field==='hours')setHours(clean);if(field==='minutes')setMinutes(clean);const nextAllDay=allDay&&field==='days';const total=nextAllDay?Math.max(1,Number(nd)||1)*1440:Math.max(1,(Number(effectiveDays)||0)*1440+(Number(nh)||0)*60+(Number(nm)||0));setEndFromDuration(total,nextAllDay?combine(dateStr,timeStr,true):combine(dateStr,timeStr,false),nextAllDay);}
+  function toggleAllDay(value:boolean){setAllDay(value);if(value){const count=Math.max(1,Math.ceil((Number(days)||0)*1440+(Number(hours)||0)*60+(Number(minutes)||0))/1440);setDays(String(count));setHours('0');setMinutes('0');setEndFromDuration(count*1440,combine(dateStr,timeStr,true),true);}else{setDurationFields(60);setEndFromDuration(60,combine(dateStr,timeStr,false),false);}}
   function updateStartDate(value:string){setDateStr(value);const start=combine(value,timeStr,allDay);if(start)setEndFromDuration(undefined,start,allDay);}
-  function updateStartTime(value:string){setAllDay(false);setTimeStr(value);const start=combine(dateStr,value,false);if(start)setEndFromDuration(undefined,start,false);}
+  function updateStartTime(value:string){const wasAllDay=allDay;setAllDay(false);setTimeStr(value);const start=combine(dateStr,value,false);if(start){if(wasAllDay){setDurationFields(60);setEndFromDuration(60,start,false);}else setEndFromDuration(undefined,start,false);}}
   function updateEndDate(value:string){setEndDate(value);const start=combine(dateStr,timeStr,allDay),end=combine(value,endTime,allDay);if(start&&end)setDurationFields(Math.max(1,Math.round((new Date(end).getTime()-new Date(start).getTime())/60000)));}
   function updateEndTime(value:string){setAllDay(false);setEndTime(value);const start=combine(dateStr,timeStr,false),end=combine(endDate,value,false);if(start&&end)setDurationFields(Math.max(1,Math.round((new Date(end).getTime()-new Date(start).getTime())/60000)));}
   function handleDatePicked(selected:Date){const value=`${selected.getFullYear()}-${String(selected.getMonth()+1).padStart(2,'0')}-${String(selected.getDate()).padStart(2,'0')}`;if(datePickerTarget==='start')updateStartDate(value);else if(datePickerTarget==='end')updateEndDate(value);else if(datePickerTarget==='recurrence')setRepeatUntil(value);setDatePickerTarget(null);}
@@ -131,6 +132,12 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   async function save() {
     setBusy(true);
     try {
+      const kindChanged=kind!==item.kind;
+      if(kindChanged&&item.externalId){
+        const confirmed=await showConfirm(t('Cambio del tipo di attività'),t('Per cambiare il tipo, FlowOS eliminerà la vecchia risorsa Google e creerà una nuova risorsa nel servizio corrispondente. L’attività resterà in FlowOS.'),t('Continua'));
+        if(!confirmed)return;
+        await detachGoogleResourceForKindChange(item.id);
+      }
       const when = combine(dateStr, timeStr, allDay);
       const durationMinutes = Math.max(1, (Number(days) || 0) * 1440 + (Number(hours) || 0) * 60 + (Number(minutes) || 0));
       if((repeat!=='none'||item.googleRecurringEventId)&&(!repeatUntil||!Number.isFinite(new Date(`${repeatUntil}T23:59:59.999`).getTime())||new Date(`${repeatUntil}T23:59:59.999`).getTime()<new Date(when??'').getTime())){showAlert(t('Gestisci'),t('Indica una data di fine della serie uguale o successiva alla data di inizio.'));return;}
@@ -138,6 +145,8 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
         ...item,
         title: formatActivityTitle(title.trim() || parsedTitle.title, markers),
         kind,
+        status:kindChanged&&item.status!=='done'?(kind==='event'?'scheduled':'active'):item.status,
+        fixed:kind==='event',
         priority: kind === 'task' && priority.trim() ? Math.max(1, Number(priority)) : undefined,
         allDay,
         durationMinutes,
@@ -151,6 +160,14 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
         recurrenceSeriesEndAt: (repeat !== 'none' || item.googleRecurringEventId) ? new Date(`${repeatUntil}T23:59:59.999`).toISOString() : undefined,
         googleCalendarId: kind === 'event' ? calendarId : undefined,
         googleTaskListId: kind === 'task' ? taskListId : undefined,
+        externalId:kindChanged?undefined:item.externalId,
+        externalEtag:kindChanged?undefined:item.externalEtag,
+        externalUpdatedAt:kindChanged?undefined:item.externalUpdatedAt,
+        syncStatus:kindChanged?'pending':item.syncStatus,
+        syncError:kindChanged?undefined:item.syncError,
+        resolutionPending:kindChanged?false:item.resolutionPending,
+        googleRecurringEventId:kindChanged?undefined:item.googleRecurringEventId,
+        googleEventType:kindChanged?undefined:item.googleEventType,
         scheduledAt: kind === 'event' ? when : undefined,
         dueAt: kind !== 'event' ? when : undefined,
       };
@@ -224,7 +241,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
     <View style={styles.modalRoot}><ScrollView showsVerticalScrollIndicator persistentScrollbar keyboardShouldPersistTaps="handled" contentContainerStyle={styles.wrap}>
       <View style={styles.manageHeader}><Text style={[styles.title,{fontSize:textScale.screenTitle,lineHeight:Math.round(textScale.screenTitle*1.25)}]}>{t('Gestisci')}</Text>{item.status!=='done' ? <Pressable disabled={busy} onPress={() => void postponeOneDay()} style={styles.postponeButton}><Text style={styles.postponeButtonText}>{t('Rimanda di 1 giorno')}</Text></Pressable> : null}</View>
       <SectionTitle title={t('1. Tipo')} subtitle={t('Evento per un appuntamento fisso; task per un’attività.')}/>
-      <View style={styles.kindRow}>{(['task','event'] as const).map((value) => <Pressable key={value} onPress={() => { if (value !== kind) { setKind(value); toggleAllDay(value === 'task'); } }} style={[styles.kindCard, kind === value && styles.kindCardActive]}><Text style={[styles.kindTitle, kind === value && styles.kindTitleActive]}>{value === 'event' ? t('Evento') : t('Task')}</Text><Text style={[styles.kindHelp, kind === value && styles.kindTitleActive]}>{value === 'event' ? t('Occupa uno spazio nel calendario') : t('Richiede un’azione')}</Text></Pressable>)}</View>
+      <View style={styles.kindRow}>{(['task','event'] as const).map((value) => <Pressable key={value} onPress={() => { if (value !== kind) setKind(value); }} style={[styles.kindCard, kind === value && styles.kindCardActive]}><Text style={[styles.kindTitle, kind === value && styles.kindTitleActive]}>{value === 'event' ? t('Evento') : t('Task')}</Text><Text style={[styles.kindHelp, kind === value && styles.kindTitleActive]}>{value === 'event' ? t('Occupa uno spazio nel calendario') : t('Richiede un’azione')}</Text></Pressable>)}</View>
 
       <SectionTitle title={t('2. Destinazione Google')} subtitle={kind === 'event' ? t('Scegli il calendario prima di inserire i dettagli.') : t('Scegli la lista Google Tasks prima di inserire i dettagli.')}/>
       <Card><Text style={styles.destination}>{t('Destinazione')}: <Text style={styles.destinationStrong}>{destinationName ?? t('nessuna disponibile')}</Text></Text>
