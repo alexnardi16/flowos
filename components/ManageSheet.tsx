@@ -139,7 +139,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
       }
       const when = combine(dateStr, timeStr, allDay);
       const durationMinutes = Math.max(1, (Number(days) || 0) * 1440 + (Number(hours) || 0) * 60 + (Number(minutes) || 0));
-      if((repeat!=='none'||item.googleRecurringEventId)&&(!repeatUntil||!Number.isFinite(new Date(`${repeatUntil}T23:59:59.999`).getTime())||new Date(`${repeatUntil}T23:59:59.999`).getTime()<new Date(when??'').getTime())){showAlert(t('Gestisci'),t('Indica una data di fine della serie uguale o successiva alla data di inizio.'));return;}
+      if((repeat!=='none'||(!kindChanged&&item.googleRecurringEventId))&&(!repeatUntil||!Number.isFinite(new Date(`${repeatUntil}T23:59:59.999`).getTime())||new Date(`${repeatUntil}T23:59:59.999`).getTime()<new Date(when??'').getTime())){showAlert(t('Gestisci'),t('Indica una data di fine della serie uguale o successiva alla data di inizio.'));return;}
       const updated: Commitment = {
         ...item,
         title: formatActivityTitle(title.trim() || parsedTitle.title, markers),
@@ -156,7 +156,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
         reminders: reminders.length ? reminders : undefined,
         recurrenceRule: repeat !== 'none' ? { frequency: repeat, interval: item.recurrenceRule?.frequency === repeat ? item.recurrenceRule.interval ?? 1 : 1, until: new Date(`${repeatUntil}T23:59:59.999`).toISOString() } : undefined,
         recurrenceSeriesId: repeat !== 'none' ? item.recurrenceSeriesId : undefined,
-        recurrenceSeriesEndAt: (repeat !== 'none' || item.googleRecurringEventId) ? new Date(`${repeatUntil}T23:59:59.999`).toISOString() : undefined,
+        recurrenceSeriesEndAt: (repeat !== 'none' || (!kindChanged&&item.googleRecurringEventId)) ? new Date(`${repeatUntil}T23:59:59.999`).toISOString() : undefined,
         googleCalendarId: kind === 'event' ? calendarId : undefined,
         googleTaskListId: kind === 'task' ? taskListId : undefined,
         externalId:kindChanged?undefined:item.externalId,
