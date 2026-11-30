@@ -68,7 +68,8 @@ test('privacy policy discloses the data categories used by the app', () => {
   assert.match(privacy, /Messages and emails/i);
   assert.match(privacy, /passes the draft text to the email or WhatsApp app/i);
   assert.match(privacy, /device clipboard/i);
-  assert.match(privacy, /AI research and product comparisons/i);\n  assert.doesNotMatch(privacy, /Google Search with your query|Google Search grounding/i);
+  assert.match(privacy, /AI research and product comparisons/i);
+  assert.doesNotMatch(privacy, /Google Search with your query|Google Search grounding/i);
   assert.match(privacy, /provider API key is stored in the operating system's secure storage/i);
   assert.match(privacy, /directly from your device to the provider/i);
   assert.match(privacy, /does not retain AI prompts or generated responses on its backend/i);
@@ -76,7 +77,8 @@ test('privacy policy discloses the data categories used by the app', () => {
   assert.match(italianPrivacy, /API key del provider AI è conservata nell'archivio sicuro/i);
   assert.match(italianPrivacy, /passa il testo all'app email o WhatsApp/i);
   assert.match(italianPrivacy, /appunti del dispositivo/i);
-  assert.match(italianPrivacy, /Ricerca AI e confronto prodotti/i);\n  assert.doesNotMatch(italianPrivacy, /Google Search con la tua query|Google Search grounding/i);
+  assert.match(italianPrivacy, /Ricerca AI e confronto prodotti/i);
+  assert.doesNotMatch(italianPrivacy, /Google Search con la tua query|Google Search grounding/i);
 
   assert.match(privacy, /Expo push token/i);
   assert.match(privacy, /Supabase/i);
