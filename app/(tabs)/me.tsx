@@ -17,12 +17,12 @@ import { DEFAULT_DAILY_SUMMARY_HOUR, DEFAULT_DAILY_SUMMARY_MINUTE, disableDailyS
 import { useFlowStore } from '@/lib/store';
 import { useAuth } from '@/providers/AuthProvider';
 import * as Application from 'expo-application';
-import { LANGUAGES, localeForLanguage, t, useLanguage } from '@/lib/i18n';
+import { LANGUAGES, getLanguage, localeForLanguage, t, useLanguage } from '@/lib/i18n';
 import { syncTodayWidget } from '@/lib/widgetSync';
 import { ACTIVITY_SOURCE_COLORS, defaultActivitySourceColor } from '@/lib/activityColors';
-import { FLOWOS_AI_PROVIDERS, FLOWOS_AI_DEFAULT_SETTINGS, isFlowOSOwner, type FlowOSAIProviderId, type FlowOSAISettings } from '@/lib/flowosAIConfig';
+import { FLOWOS_AI_PROVIDERS, FLOWOS_AI_DEFAULT_SETTINGS, type FlowOSAIProviderId, type FlowOSAISettings } from '@/lib/flowosAIConfig';
 import { deleteFlowOSAIAPIKey, hasFlowOSAIAPIKey, loadFlowOSAISettings, saveFlowOSAIAPIKey, saveFlowOSAISettings, testFlowOSAIConnection } from '@/lib/flowosAI';
-import Constants from 'expo-constants';
+import { saveFlowOSSettingsBackupToGoogleDrive, restoreFlowOSSettingsBackupFromGoogleDrive, resetFlowOSSettingsToDefaults } from '@/lib/flowosSettingsBackup';
 import { DEFAULT_WIDGET_APPEARANCE, applyWidgetTheme, colorWithOpacity, contrastRatio, getWidgetAppearance, normalizeHexColor, resetWidgetAppearance, resetWidgetAppearanceCategory, saveWidgetAppearance, type WidgetAppearance, type WidgetTheme, type WidgetDensity } from '@/lib/widgetAppearance';
 
 function syncDate(value?:string|null,language:import('@/lib/i18n').Language='it'){return value?new Date(value).toLocaleString(localeForLanguage(language),{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):t('mai sincronizzata',undefined,language);}
@@ -109,7 +109,9 @@ export default function Me(){
   const [flowosAIBusy,setFlowosAIBusy]=useState(false);
   const [flowosAIStatus,setFlowosAIStatus]=useState('');
   const [flowosAIStatusKind,setFlowosAIStatusKind]=useState<'success'|'error'|'info'>('info');
-  const [flowosAIOwner,setFlowosAIOwner]=useState(false);
+  const [settingsBackupBusy,setSettingsBackupBusy]=useState(false);
+  const [settingsBackupStatus,setSettingsBackupStatus]=useState('');
+  const [settingsBackupStatusKind,setSettingsBackupStatusKind]=useState<'success'|'error'|'info'>('info');
 
   const commitments=useFlowStore(state=>state.commitments);
   const hydrate=useFlowStore(s=>s.hydrateFromCloud);
@@ -141,7 +143,7 @@ export default function Me(){
   }
 
   useEffect(()=>{void loadGoogle();const u=subscribeDiagnostics(e=>setLogs([...e].reverse()));return u;},[]);
-  useEffect(()=>{let active=true;void (async()=>{try{const saved=await loadFlowOSAISettings(),keyExists=await hasFlowOSAIAPIKey(saved.provider);if(!active)return;setFlowosAISettings(saved);setFlowosAIKeySaved(keyExists);const ownerId=String(Constants.expoConfig?.extra?.flowosOwnerUserId??'');setFlowosAIOwner(isFlowOSOwner(session?.user.id,ownerId));}catch(e){if(active)setFlowosAIStatus(e instanceof Error?e.message:'Impossibile caricare FlowOS AI.');}})();return()=>{active=false;};},[session?.user.id]);
+  useEffect(()=>{let active=true;void (async()=>{try{const saved=await loadFlowOSAISettings(),keyExists=await hasFlowOSAIAPIKey(saved.provider);if(!active)return;setFlowosAISettings(saved);setFlowosAIKeySaved(keyExists);}catch(e){if(active)setFlowosAIStatus(e instanceof Error?e.message:'Impossibile caricare FlowOS AI.');}})();return()=>{active=false;};},[session?.user.id]);
   useEffect(()=>{if(google?.range){const toInput=(v:string)=>{const[d,m,y]=v.split('/');return `${d}-${m}-${y}`;};setRangeStart(toInput(google.range.labelStart));setRangeEnd(toInput(google.range.labelEnd));}},[google?.range?.labelStart,google?.range?.labelEnd]);
   useEffect(()=>{const u=subscribeToSyncProgress(p=>{setProgress(p.percent);setStage(p.stage);});return u;},[]);
   useEffect(()=>{void getWidgetAppearance().then(setWidgetAppearance);},[]);
@@ -336,9 +338,13 @@ export default function Me(){
     await Clipboard.setStringAsync(text);showAlert('Logger','Log copiato.');
   }
 
+  async function saveSettingsBackup(){if(settingsBackupBusy)return;if(!session?.user.id){setSettingsBackupStatusKind('error');setSettingsBackupStatus(t('Account FlowOS non disponibile.'));return;}setSettingsBackupBusy(true);setSettingsBackupStatus('');try{await saveFlowOSSettingsBackupToGoogleDrive(session.user.id);setSettingsBackupStatusKind('success');setSettingsBackupStatus(t('Backup salvato su Google Drive.'));recordDiagnostic('settings-backup-saved',{userId:session.user.id});}catch(e){const message=e instanceof Error?e.message:t('Backup non riuscito.');setSettingsBackupStatusKind('error');setSettingsBackupStatus(message);recordDiagnostic('settings-backup-save-failed',{message},'error');}finally{setSettingsBackupBusy(false);}}
+  async function restoreSettingsBackup(){if(settingsBackupBusy)return;const ok=await showConfirm(t('Ripristinare la configurazione?'),t('La configurazione locale verrà sostituita. Le attività FlowOS non saranno modificate. La API key AI non è inclusa nel backup e dovrà essere reinserita.'),t('Ripristina'));if(!ok)return;if(!session?.user.id)return;setSettingsBackupBusy(true);setSettingsBackupStatus('');try{await restoreFlowOSSettingsBackupFromGoogleDrive(session.user.id);const restoredLanguage=await getLanguage();await setLanguage(restoredLanguage);const appearance=await getWidgetAppearance();setWidgetAppearance(appearance);const ai=await loadFlowOSAISettings();setFlowosAISettings(ai);setFlowosAIKeySaved(await hasFlowOSAIAPIKey(ai.provider));setNotificationsEnabled(await isDailySummaryEnabledStored());const summary=await getDailySummaryTime();setSummaryHour(summary.hour);setSummaryMinute(summary.minute);await syncTodayWidget(commitments);setSettingsBackupStatusKind('success');setSettingsBackupStatus(t('Configurazione ripristinata. Per usare FlowOS AI, reinserisci la tua API key.'));recordDiagnostic('settings-backup-restored',{userId:session.user.id});}catch(e){const message=e instanceof Error?e.message:t('Ripristino backup non riuscito.');setSettingsBackupStatusKind('error');setSettingsBackupStatus(message);recordDiagnostic('settings-backup-restore-failed',{message},'error');}finally{setSettingsBackupBusy(false);}}
+  async function resetSettingsToFactory(){if(settingsBackupBusy)return;const ok=await showConfirm(t('Ripristinare le impostazioni predefinite?'),t('Tutte le preferenze locali torneranno ai valori iniziali. Le attività FlowOS e il collegamento Google non saranno eliminati. Anche le API key AI salvate su questo dispositivo saranno eliminate.'),t('Ripristina impostazioni'));if(!ok)return;if(!session?.user.id)return;setSettingsBackupBusy(true);setSettingsBackupStatus('');try{await resetFlowOSSettingsToDefaults(session.user.id);await setLanguage('it');setWidgetAppearance(await getWidgetAppearance());setFlowosAISettings(await loadFlowOSAISettings());setFlowosAIKeySaved(false);setFlowosAIApiKey('');setNotificationsEnabled(await isDailySummaryEnabledStored());const summary=await getDailySummaryTime();setSummaryHour(summary.hour);setSummaryMinute(summary.minute);await syncTodayWidget(commitments);setSettingsBackupStatusKind('success');setSettingsBackupStatus(t('Impostazioni predefinite ripristinate. Attività e collegamento Google sono rimasti invariati.'));recordDiagnostic('settings-factory-reset',{userId:session.user.id});}catch(e){const message=e instanceof Error?e.message:t('Ripristino impostazioni non riuscito.');setSettingsBackupStatusKind('error');setSettingsBackupStatus(message);recordDiagnostic('settings-factory-reset-failed',{message},'error');}finally{setSettingsBackupBusy(false);}}
+  async function updateGooglePermissions(){try{setSettingsBackupStatusKind('info');setSettingsBackupStatus(t('Completa l’accesso Google nel browser e poi torna in FlowOS.'));await signInWithGoogle();}catch(e){const message=e instanceof Error?e.message:t('Aggiornamento autorizzazioni Google non riuscito.');setSettingsBackupStatusKind('error');setSettingsBackupStatus(message);}}
   async function persistFlowosAISettings(next:FlowOSAISettings){setFlowosAIBusy(true);try{await saveFlowOSAISettings(next);setFlowosAISettings(next);setFlowosAIStatus('');}catch(e){showAlert(t('FlowOS AI'),e instanceof Error?e.message:'Salvataggio impostazioni AI non riuscito.');}finally{setFlowosAIBusy(false);}}
   async function changeFlowosAIProvider(provider:FlowOSAIProviderId){const p=FLOWOS_AI_PROVIDERS.find(x=>x.id===provider),next={...flowosAISettings,provider,model:p?.defaultModel??'',enabled:false};await persistFlowosAISettings(next);setFlowosAIKeySaved(await hasFlowOSAIAPIKey(provider));}
-  async function saveFlowosAIKey(){if(flowosAIBusy)return;setFlowosAIBusy(true);try{await saveFlowOSAIAPIKey(flowosAISettings.provider,flowosAIApiKey);setFlowosAIApiKey('');setFlowosAIKeySaved(true);setFlowosAIStatusKind('success');setFlowosAIStatus(t('API key salvata.'));}catch(e){setFlowosAIStatusKind('error');setFlowosAIStatus(e instanceof Error?e.message:t('Inserisci una API key valida.'));}finally{setFlowosAIBusy(false);}}
+  async function saveFlowosAIKey(){if(flowosAIBusy)return;setFlowosAIBusy(true);try{await saveFlowOSAIAPIKey(flowosAISettings.provider,flowosAIApiKey);setFlowosAIApiKey('');setFlowosAIKeySaved(true);setFlowosAIStatusKind('success');setFlowosAIStatus(t('Nuova API key salvata correttamente su questo dispositivo.'));}catch(e){setFlowosAIStatusKind('error');setFlowosAIStatus(e instanceof Error?e.message:t('Inserisci una API key valida.'));}finally{setFlowosAIBusy(false);}}
   async function removeFlowosAIKey(){if(flowosAIBusy)return;setFlowosAIBusy(true);try{await deleteFlowOSAIAPIKey(flowosAISettings.provider);const next={...flowosAISettings,enabled:false};await saveFlowOSAISettings(next);setFlowosAISettings(next);setFlowosAIKeySaved(false);setFlowosAIStatusKind('info');setFlowosAIStatus(t('API key eliminata.'));}catch(e){showAlert(t('FlowOS AI'),e instanceof Error?e.message:'Eliminazione API key non riuscita.');}finally{setFlowosAIBusy(false);}}
   async function toggleFlowosAI(enabled:boolean){if(enabled&&!flowosAIKeySaved){showAlert(t('FlowOS AI'),t('La API key non è ancora configurata. Salvala prima di attivare FlowOS AI.'));return;}await persistFlowosAISettings({...flowosAISettings,enabled});}
   async function testFlowosAI(){if(flowosAIBusy)return;setFlowosAIBusy(true);setFlowosAIStatus('');try{await testFlowOSAIConnection(flowosAISettings);const message=t('Connessione AI verificata. Il modello ha risposto correttamente.');setFlowosAIStatusKind('success');setFlowosAIStatus(message);recordDiagnostic('flowos-ai-connection-success',{provider:flowosAISettings.provider,model:flowosAISettings.model});}catch(e){const message=e instanceof Error?e.message:'Verifica della connessione AI non riuscita.';setFlowosAIStatusKind('error');setFlowosAIStatus(message);recordDiagnostic('flowos-ai-connection-failed',{provider:flowosAISettings.provider,model:flowosAISettings.model,message},'error');}finally{setFlowosAIBusy(false);}}
@@ -387,7 +393,9 @@ export default function Me(){
       {flowosAISettings.provider==='custom'?<><Text style={styles.item}>{t('Endpoint personalizzato (HTTPS)')}</Text><TextInput value={flowosAISettings.customBaseUrl} onChangeText={v=>{const n={...flowosAISettings,customBaseUrl:v};setFlowosAISettings(n);void saveFlowOSAISettings(n);}} placeholder="https://provider.example/v1" autoCapitalize="none" autoCorrect={false} keyboardType="url" style={styles.input}/></>:null}
       <Text style={styles.item}>{t('API key del provider')}</Text><TextInput value={flowosAIApiKey} onChangeText={setFlowosAIApiKey} placeholder={t('Inserisci la API key per il provider selezionato.')} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input}/>
       <View style={styles.actions}><Button style={styles.actionButton} label={t('Salva API key')} onPress={()=>{void saveFlowosAIKey();}} disabled={!flowosAIApiKey.trim()||flowosAIBusy} loading={flowosAIBusy}/><Button style={styles.actionButton} secondary label={t('Elimina API key')} onPress={()=>{void removeFlowosAIKey();}} disabled={!flowosAIKeySaved||flowosAIBusy}/></View>
-      <Text style={styles.meta}>{flowosAIKeySaved?t('API key salvata in modo protetto su questo dispositivo. Non viene sincronizzata con FlowOS o Google.'):t('Stato API key')+': '+t('Non configurata')}</Text>
+      <Text style={[styles.meta,{fontWeight:'700',color:flowosAIKeySaved?palette.success:palette.danger}]}>{flowosAIKeySaved?t('API key già salvata su questo dispositivo. È quella che FlowOS userà per il provider selezionato.'):t('Nessuna API key salvata per questo provider su questo dispositivo.')}</Text>
+      {flowosAIApiKey.trim()?<Text style={styles.meta}>{t('La chiave attualmente salvata resterà attiva finché non salvi la nuova.')}</Text>:null}
+      <Text style={styles.meta}>{t('La API key viene conservata in modo protetto solo su questo dispositivo e non viene inclusa nel backup Google.')}</Text>
       <View style={{gap:12}}>
         <Button secondary label={t('Verifica connessione')} onPress={()=>{void testFlowosAI();}} disabled={!flowosAIKeySaved||flowosAIBusy} loading={flowosAIBusy}/>
         <Button secondary label={t('Apri strumenti AI')} onPress={()=>router.push('/ai-tools' as never)} disabled={!flowosAISettings.enabled||!flowosAIKeySaved}/>
@@ -396,7 +404,6 @@ export default function Me(){
       <Text style={styles.meta}>{t('Prima di inviare al provider AI dati personali o contenuti delle attività, FlowOS chiede una conferma. La verifica della connessione invia soltanto una breve richiesta tecnica, senza dati personali. In base alla funzione, possono essere inviati al provider selezionato la trascrizione vocale e i titoli delle attività, il titolo e la data di un’occasione personale, la richiesta di ricerca oppure il destinatario e il contesto del messaggio. Note e descrizioni delle attività non vengono inviate dai comandi vocali e dalle occasioni personali.')}</Text>
       <Text style={styles.meta}>{t('FlowOS non paga le richieste AI: il provider addebita direttamente l’utilizzo alla persona proprietaria della API key.')}</Text>
       <Text style={styles.meta}>{t('Il livello gratuito e i relativi limiti dipendono dal provider e possono cambiare. Alcuni provider possono utilizzare i contenuti inviati per migliorare i propri servizi. Non inviare dati riservati o sensibili e verifica le condizioni del provider.')}</Text>
-      {flowosAIOwner?<Text style={styles.meta}>{t('Account proprietario riconosciuto. Puoi utilizzare una API key personale con il livello gratuito del provider, se disponibile.')}</Text>:null}
       {Platform.OS==='web'?<Text style={styles.error}>{t('Per proteggere la tua API key, la configurazione AI è disponibile nell’app mobile FlowOS e non nel browser.')}</Text>:null}
     </Card>
 
@@ -414,6 +421,19 @@ export default function Me(){
         <Text style={styles.error}>{t('Autorizzazione Google scaduta')}</Text>
         <Button label={t('Ricollega Google')} onPress={()=>{void reconnectGoogle();}} disabled={busy}/>
       </>}
+    </Card>
+
+    <Card style={{display:showSettingsSection('google','google backup configurazione impostazioni drive ripristina predefinite')?'flex':'none'}}>
+      <Text style={styles.label}>{t('Backup configurazione FlowOS')}</Text>
+      <Text style={styles.meta}>{t('Salva impostazioni e personalizzazioni nel tuo account Google, nella cartella privata appDataFolder di Google Drive. Il backup non include attività, API key o credenziali.')}</Text>
+      <Text style={styles.meta}>{t('Dopo una reinstallazione puoi scegliere se ripristinare il backup oppure mantenere/ripristinare i valori predefiniti di FlowOS.')}</Text>
+      {connected?<View style={styles.actions}>
+        <Button style={styles.actionButton} label={t('Salva backup su Google Drive')} onPress={()=>{void saveSettingsBackup();}} disabled={settingsBackupBusy} loading={settingsBackupBusy}/>
+        <Button style={styles.actionButton} secondary label={t('Ripristina configurazione da Google Drive')} onPress={()=>{void restoreSettingsBackup();}} disabled={settingsBackupBusy} loading={settingsBackupBusy}/>
+      </View>:<Button label={t('Collega Google per usare il backup')} onPress={()=>{void signInWithGoogle();}} disabled={settingsBackupBusy}/>}
+      <Button secondary label={t('Aggiorna autorizzazioni Google')} onPress={()=>{void updateGooglePermissions();}} disabled={settingsBackupBusy}/>
+      <Button secondary label={t('Ripristina impostazioni predefinite')} onPress={()=>{void resetSettingsToFactory();}} disabled={settingsBackupBusy}/>
+      {settingsBackupStatus?<Text accessibilityLiveRegion="polite" style={[styles.meta,{fontWeight:'700',color:settingsBackupStatusKind==='success'?palette.success:settingsBackupStatusKind==='error'?palette.danger:palette.info}]}>{settingsBackupStatus}</Text>:null}
     </Card>
 
     {connected?<><Card style={{display:showSettingsSection('google','google calendario calendari sincronizzati')?'flex':'none'}}><Text style={styles.label}>{t('Calendari sincronizzati')}</Text>{google?.calendars.map(c=><View key={c.id} style={styles.resource}><View style={styles.resourceText}><Text style={styles.item}>{friendlyCalendarName(c.summary,google?.connection?.google_email,language)}</Text><Text style={styles.meta}>{t(c.access_role)}{c.is_default?` · ${t('predefinito')}`:''}</Text></View><Switch value={c.selected} onValueChange={v=>{void run(()=>setCalendarSelected(c.id,v));}}/><Pressable disabled={!c.selected||!['owner','writer'].includes(c.access_role)||c.is_default} onPress={()=>{void run(()=>setDefaultCalendar(c.id));}}><Text style={styles.link}>{t('Default')}</Text></Pressable></View>)}</Card>
