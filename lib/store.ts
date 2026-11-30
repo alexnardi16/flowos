@@ -26,7 +26,7 @@ function refreshNotifications(commitments:Commitment[]){if(Platform.OS==='web')r
 let taskRolloverInFlight:Promise<void>|null=null;
 const googleRetryTimers=new Map<string,ReturnType<typeof setTimeout>>();
 
-type State={commitments:Commitment[];syncing:boolean;addCommitment:(commitment:Commitment)=>Promise<boolean>;hydrateFromCloud:()=>Promise<void>;rolloverTodayTasks:()=>Promise<void>;complete:(id:string,scope?:'occurrence'|'series'|'duration')=>Promise<void>;uncomplete:(id:string)=>Promise<void>;stopRecurrenceSeries:(id:string)=>Promise<void>;postpone:(id:string)=>Promise<void>;updateCommitment:(commitment:Commitment)=>Promise<void>;removeOnlyFromFlowOS:(id:string)=>Promise<void>;removeAlsoFromGoogle:(id:string)=>Promise<void>;detachGoogleResourceForKindChange:(id:string)=>Promise<void>;removeSeriesFromGoogle:(id:string)=>Promise<void>;syncItemToGoogleNow:(id:string)=>Promise<void>;syncWithGoogle:()=>Promise<void>;autoCompleteExpiredEvents:()=>Promise<void>;autoPlan:()=>Promise<void>;};
+type State={commitments:Commitment[];syncing:boolean;addCommitment:(commitment:Commitment)=>Promise<boolean>;hydrateFromCloud:()=>Promise<void>;rolloverTodayTasks:()=>Promise<void>;complete:(id:string,scope?:'occurrence'|'series'|'duration')=>Promise<void>;uncomplete:(id:string)=>Promise<void>;stopRecurrenceSeries:(id:string)=>Promise<void>;postpone:(id:string)=>Promise<void>;updateCommitment:(commitment:Commitment)=>Promise<void>;removeOnlyFromFlowOS:(id:string)=>Promise<void>;removeAlsoFromGoogle:(id:string)=>Promise<void>;convertCommitmentKind:(commitment:Commitment)=>Promise<void>;removeSeriesFromGoogle:(id:string)=>Promise<void>;syncItemToGoogleNow:(id:string)=>Promise<void>;syncWithGoogle:()=>Promise<void>;autoCompleteExpiredEvents:()=>Promise<void>;autoPlan:()=>Promise<void>;};
 
 export const useFlowStore=create<State>()(persist((set,get)=>{
   const pushGoogleAndRefresh=async(protectedId?:string):Promise<boolean>=>{
@@ -355,15 +355,23 @@ export const useFlowStore=create<State>()(persist((set,get)=>{
   },
   removeOnlyFromFlowOS:async id=>{const current=get().commitments;const item=current.find(c=>c.id===id);await removeCommitmentOnlyFromFlowOS(id);const next=normalizeTaskPriorities(removeCommitmentState(current,id));set({commitments:next});refreshWidget(next);refreshNotifications(next);for(const changed of next){const before=current.find(c=>c.id===changed.id);if(before?.priority!==changed.priority)await saveCommitment(changed);}if(item)showSnackbar(t('Attività eliminata da FlowOS'),t('Annulla'),()=>{void(async()=>{const restored=[item,...get().commitments];set({commitments:restored});await saveCommitment({...item,deletedAt:undefined});refreshWidget(restored);refreshNotifications(restored);})();});},
   removeAlsoFromGoogle:async id=>{const current=get().commitments;const item=current.find(c=>c.id===id);if(!item)return;await deleteCommitmentAlsoFromGoogle(item);const next=normalizeTaskPriorities(current.filter(c=>c.id!==id));set({commitments:next});refreshWidget(next);refreshNotifications(next);for(const changed of next){const before=current.find(c=>c.id===changed.id);if(before?.priority!==changed.priority)await saveCommitment(changed);}showSnackbar(t('Eliminata da FlowOS e da Google'));},
-  detachGoogleResourceForKindChange:async id=>{
+  convertCommitmentKind:async updated=>{
     const current=get().commitments;
-    const item=current.find(candidate=>candidate.id===id);
-    if(!item||!item.externalId)return;
-    await deleteCommitmentAlsoFromGoogle(item);
-    const next=normalizeTaskPriorities(removeCommitmentState(current,id));
-    set({commitments:next});refreshWidget(next);refreshNotifications(next);
-    for(const changed of next){const before=current.find(candidate=>candidate.id===changed.id);if(before?.priority!==changed.priority)await saveCommitment(changed);}
-    void logNotificationEvent('google-resource-detached-for-kind-change',{id,previousKind:item.kind,externalResourceType:item.kind==='event'?'calendar_event':'task'});
+    const previous=current.find(candidate=>candidate.id===updated.id);
+    if(!previous)return;
+    if(previous.externalId)await deleteCommitmentAlsoFromGoogle(previous);
+    const latest=get().commitments;
+    const base=upsertCommitmentState(latest,updated);
+    const next=updated.kind==='task'&&updated.status!=='done'?reorderTaskPriorities(base,updated.id,updated.priority):normalizeTaskPriorities(base);
+    set({commitments:next});refreshWidget(next);
+    const toSave=next.filter(candidate=>{
+      const before=latest.find(item=>item.id===candidate.id);
+      return !before||before.priority!==candidate.priority||candidate.id===updated.id;
+    });
+    await runWithConcurrency(toSave,saveCommitment);
+    scheduleGooglePush(updated.id);
+    refreshNotifications(next);
+    void logNotificationEvent('commitment-kind-converted',{id:updated.id,from:previous.kind,to:updated.kind,previousGoogleResourceDeleted:Boolean(previous.externalId)});
   },
   removeSeriesFromGoogle:async id=>{const item=get().commitments.find(c=>c.id===id);if(!item)return;await deleteRecurringSeries(item);const seriesId=item.googleRecurringEventId;const next=get().commitments.filter(c=>c.googleRecurringEventId!==seriesId);set({commitments:next});refreshWidget(next);refreshNotifications(next);},
   syncItemToGoogleNow:async id=>{const synced=await pushGoogleAndRefresh(id);if(!synced)throw new Error('L’attività non è stata sincronizzata con Google.');},
