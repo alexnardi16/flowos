@@ -50,10 +50,16 @@ test('start-time field does not add a second outer margin',()=>{
   assert.doesNotMatch(capture,/<View style=\{\[styles\.flex,styles\.field\]\}><Field fixedLabel singleLineLabel required label=\{t\('Orario di inizio'\)\}/);
 });
 
-test('changing activity type also reconciles all-day state with the duration fields',()=>{
+test('changing activity type does not silently change the all-day setting',()=>{
   const manage=fs.readFileSync('components/ManageSheet.tsx','utf8');
-  assert.match(manage,/if \(value !== kind\) \{ setKind\(value\); toggleAllDay\(value === 'task'\); \}/);
-  assert.match(manage,/function toggleAllDay\(value:boolean\)/);
+  assert.match(manage,/onPress=\{\(\) => \{ if \(value !== kind\) setKind\(value\); \}\}/);
+  assert.doesNotMatch(manage,/setKind\(value\); toggleAllDay\(value === 'task'\)/);
+});
+
+test('turning all-day off resets the duration to one hour and updates the end time',()=>{
+  const manage=fs.readFileSync('components/ManageSheet.tsx','utf8');
+  assert.match(manage,/else\{setDurationFields\(60\);setEndFromDuration\(60,combine\(dateStr,timeStr,false\),false\);\}/);
+  assert.match(manage,/const wasAllDay=allDay;setAllDay\(false\);setTimeStr\(value\);[\s\S]*if\(wasAllDay\)\{setDurationFields\(60\);setEndFromDuration\(60,start,false\);\}/);
 });
 
 test('resetting Add preserves a coherent default for the selected activity type',()=>{
