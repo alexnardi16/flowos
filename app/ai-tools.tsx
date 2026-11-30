@@ -7,6 +7,7 @@ import { useLanguage, t, type Language } from '@/lib/i18n';
 import { buildProfessionalMessagePrompt, buildResearchPrompt, type FlowOSAIToolMode } from '@/lib/aiTools';
 import { generateFlowOSAIText, loadFlowOSAISettings } from '@/lib/flowosAI';
 import { getFlowOSAIProvider, type FlowOSAISettings } from '@/lib/flowosAIConfig';
+import { recordDiagnostic } from '@/lib/diagnostics';
 type Channel='email'|'linkedin'|'whatsapp';
 const LANGUAGES:{id:Language;label:string}[]=[{id:'it',label:'Italiano'},{id:'en',label:'English'},{id:'fr',label:'Français'},{id:'es',label:'Español'}];
 const TONES=['Professionale','Famigliare','Amichevole','Comico'] as const;
@@ -22,6 +23,7 @@ export default function AIToolsScreen(){
  const [channel,setChannel]=useState<Channel>('email');
  const [messageLanguage,setMessageLanguage]=useState<Language>(language);
  const [result,setResult]=useState('');
+ const [generationError,setGenerationError]=useState('');
  const [busy,setBusy]=useState(false);
  useEffect(()=>{let active=true;void loadFlowOSAISettings().then(value=>{if(active)setSettings(value);});return()=>{active=false;};},[]);
  useEffect(()=>{setMessageLanguage(language);},[language]);
@@ -40,9 +42,9 @@ export default function AIToolsScreen(){
    :t('Il destinatario e il contesto del messaggio saranno inviati direttamente a {{provider}}.',{provider:providerLabel});
   const confirmed=await showConfirm(t('Confermi invio a {{provider}}?',{provider:providerLabel}),disclosure+' '+t('Non inserire informazioni riservate o dati personali non necessari.'),t('Conferma'));
   if(!confirmed)return;
-  setBusy(true);setResult('');
-  try{setResult(await generateFlowOSAIText(prompt));}
-  catch(error){showAlert(t('Strumenti AI'),error instanceof Error?error.message:t('Generazione AI non riuscita.'));}
+  setBusy(true);setResult('');setGenerationError('');
+  try{const generated=await generateFlowOSAIText(prompt,{maxOutputTokens:mode==='email'?384:1024,timeoutMs:30000});setResult(generated.trim());recordDiagnostic('flowos-ai-tool-generation-success',{mode,provider:settings.provider,model:settings.model});}
+  catch(error){const message=error instanceof Error?error.message:t('Generazione AI non riuscita.');setGenerationError(message);recordDiagnostic('flowos-ai-tool-generation-failed',{mode,provider:settings.provider,model:settings.model,message},'error');showAlert(t('Strumenti AI'),message);}
   finally{setBusy(false);}
  };
  const openDraft=async()=>{
@@ -90,8 +92,9 @@ export default function AIToolsScreen(){
     <Button label={t('Genera con AI')} onPress={()=>void generate()} loading={busy} disabled={busy}/>
    </Card>
    {busy?<Card><View style={styles.busy}><ActivityIndicator color={palette.primary}/><Text style={styles.meta}>{t(mode==='research'||mode==='products'?'Analisi AI in corso…':'Generazione in corso…')}</Text></View></Card>:null}
+   {generationError?<Card><Text style={styles.heading}>{t('Errore durante la generazione AI')}</Text><Text selectable style={styles.errorText}>{generationError}</Text><Text style={styles.meta}>{t('Controlla la API key, il modello selezionato e la connessione. Se il problema persiste, riprova più tardi.')}</Text></Card>:null}
    {result?<Card><Text style={styles.heading}>{t('Risultato AI')}</Text><Text selectable style={styles.result}>{result}</Text><Button secondary label={t('Copia risultato')} onPress={()=>void copyResult()}/>{mode==='email'?<Button label={t(channel==='email'?'Apri email':channel==='linkedin'?'Apri LinkedIn':'Apri WhatsApp')} onPress={()=>void openDraft()}/>:null}</Card>:null}
   </>}
  </ScreenShell>;
 }
-const styles=StyleSheet.create({tabs:{flexDirection:'row',flexWrap:'wrap',gap:7},tab:{overflow:'hidden',borderRadius:10,borderWidth:1,borderColor:palette.border,paddingHorizontal:11,paddingVertical:9,color:palette.ink,fontSize:12,fontWeight:'700'},tabActive:{backgroundColor:palette.soft,borderColor:palette.primary,color:palette.primary},field:{gap:6},label:{fontSize:13,fontWeight:'700',color:palette.ink},input:{borderWidth:1,borderColor:palette.border,borderRadius:11,paddingHorizontal:12,paddingVertical:11,color:palette.ink,backgroundColor:palette.bg,fontSize:14,minHeight:44},multiline:{minHeight:108,paddingTop:12},meta:{fontSize:12,lineHeight:17,color:palette.muted},heading:{fontSize:16,fontWeight:'700',color:palette.ink},result:{fontSize:14,lineHeight:21,color:palette.ink},busy:{flexDirection:'row',alignItems:'center',gap:10}});
+const styles=StyleSheet.create({tabs:{flexDirection:'row',flexWrap:'wrap',gap:7},tab:{overflow:'hidden',borderRadius:10,borderWidth:1,borderColor:palette.border,paddingHorizontal:11,paddingVertical:9,color:palette.ink,fontSize:12,fontWeight:'700'},tabActive:{backgroundColor:palette.soft,borderColor:palette.primary,color:palette.primary},field:{gap:6},label:{fontSize:13,fontWeight:'700',color:palette.ink},input:{borderWidth:1,borderColor:palette.border,borderRadius:11,paddingHorizontal:12,paddingVertical:11,color:palette.ink,backgroundColor:palette.bg,fontSize:14,minHeight:44},multiline:{minHeight:108,paddingTop:12},meta:{fontSize:12,lineHeight:17,color:palette.muted},errorText:{fontSize:13,lineHeight:19,color:palette.danger,fontWeight:'600'},heading:{fontSize:16,fontWeight:'700',color:palette.ink},result:{fontSize:14,lineHeight:21,color:palette.ink},busy:{flexDirection:'row',alignItems:'center',gap:10}});
