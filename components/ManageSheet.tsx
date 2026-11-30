@@ -50,7 +50,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   const stopRecurrenceSeries = useFlowStore((state) => state.stopRecurrenceSeries);
   const removeOnlyFromFlowOS = useFlowStore((state) => state.removeOnlyFromFlowOS);
   const removeAlsoFromGoogle = useFlowStore((state) => state.removeAlsoFromGoogle);
-  const detachGoogleResourceForKindChange = useFlowStore((state) => state.detachGoogleResourceForKindChange);
+  const convertCommitmentKind = useFlowStore((state) => state.convertCommitmentKind);
   const removeSeriesFromGoogle = useFlowStore((state) => state.removeSeriesFromGoogle);
   const syncItemToGoogleNow = useFlowStore((state) => state.syncItemToGoogleNow);
   const [calendars, setCalendars] = useState<GoogleCalendar[]>([]);
@@ -136,7 +136,6 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
       if(kindChanged&&item.externalId){
         const confirmed=await showConfirm(t('Cambio del tipo di attività'),t('Per cambiare il tipo, FlowOS eliminerà la vecchia risorsa Google e creerà una nuova risorsa nel servizio corrispondente. L’attività resterà in FlowOS.'),t('Continua'));
         if(!confirmed)return;
-        await detachGoogleResourceForKindChange(item.id);
       }
       const when = combine(dateStr, timeStr, allDay);
       const durationMinutes = Math.max(1, (Number(days) || 0) * 1440 + (Number(hours) || 0) * 60 + (Number(minutes) || 0));
@@ -172,7 +171,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
         dueAt: kind !== 'event' ? when : undefined,
       };
       if (repeat === 'none' && (item.recurrenceRule || item.recurrenceSeriesId)) await stopRecurrenceSeries(item.id);
-      await updateCommitment(updated);
+      if(kindChanged)await convertCommitmentKind(updated);else await updateCommitment(updated);
       if(kind==='task'&&updated.recurrenceRule){
         const occurrences=buildRecurrenceOccurrences(updated,createUuid);
         const seriesId=updated.recurrenceSeriesId??updated.id;
