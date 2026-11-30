@@ -151,3 +151,7 @@ Do not mark AI prompt processing as ephemeral unless the exact provider, model, 
 ### User-initiated handoff to communication and search apps
 
 When a user taps Open web search, the typed query is passed to Google Search in the browser. When a user taps Open email or Open WhatsApp for a generated draft, the draft text is handed to the selected app using its mailto/deep link. For LinkedIn, the text is copied to the local clipboard and LinkedIn is opened; the user must paste and send it. These are explicit user-initiated actions, not automatic sending by FlowOS. The Privacy Policy discloses these transfers. Review the current Play Data Safety user-initiated transfer exception before final submission and do not claim that FlowOS sends messages automatically.
+
+
+## Optional Google Drive settings backup
+When a user explicitly saves a FlowOS settings backup, the app uploads selected preferences and customizations to the user's private Google Drive `appDataFolder` using the `drive.appdata` scope. The backup excludes activity content, AI API keys, passwords, OAuth credentials, diagnostics and notification logs. AI provider API keys remain in device secure storage and are not uploaded to Google Drive. The user can restore the backup or reset local settings to defaults. This is optional and user-initiated.
