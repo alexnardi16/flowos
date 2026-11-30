@@ -52,7 +52,7 @@ export default function AIToolsScreen(){
     const params=(subject.trim()?'?subject='+encodeURIComponent(subject.trim())+'&':'?')+'body='+encodeURIComponent(result);
     await Linking.openURL('mailto:'+params);
    }else if(channel==='whatsapp'){
-    const phone=recipient.replace(/\\D/g,'');
+    const phone=recipient.replace(/[^0-9]/g,'');
     if(phone.length>=8)await Linking.openURL('https://wa.me/'+phone+'?text='+encodeURIComponent(result));
     else{
      await Clipboard.setStringAsync(result);
