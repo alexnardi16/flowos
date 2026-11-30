@@ -108,6 +108,7 @@ export default function Me(){
   const [flowosAIKeySaved,setFlowosAIKeySaved]=useState(false);
   const [flowosAIBusy,setFlowosAIBusy]=useState(false);
   const [flowosAIStatus,setFlowosAIStatus]=useState('');
+  const [flowosAIStatusKind,setFlowosAIStatusKind]=useState<'success'|'error'|'info'>('info');
   const [flowosAIOwner,setFlowosAIOwner]=useState(false);
 
   const commitments=useFlowStore(state=>state.commitments);
@@ -337,10 +338,10 @@ export default function Me(){
 
   async function persistFlowosAISettings(next:FlowOSAISettings){setFlowosAIBusy(true);try{await saveFlowOSAISettings(next);setFlowosAISettings(next);setFlowosAIStatus('');}catch(e){showAlert(t('FlowOS AI'),e instanceof Error?e.message:'Salvataggio impostazioni AI non riuscito.');}finally{setFlowosAIBusy(false);}}
   async function changeFlowosAIProvider(provider:FlowOSAIProviderId){const p=FLOWOS_AI_PROVIDERS.find(x=>x.id===provider),next={...flowosAISettings,provider,model:p?.defaultModel??'',enabled:false};await persistFlowosAISettings(next);setFlowosAIKeySaved(await hasFlowOSAIAPIKey(provider));}
-  async function saveFlowosAIKey(){if(flowosAIBusy)return;setFlowosAIBusy(true);try{await saveFlowOSAIAPIKey(flowosAISettings.provider,flowosAIApiKey);setFlowosAIApiKey('');setFlowosAIKeySaved(true);setFlowosAIStatus(t('API key salvata.'));}catch(e){showAlert(t('FlowOS AI'),e instanceof Error?e.message:t('Inserisci una API key valida.'));}finally{setFlowosAIBusy(false);}}
-  async function removeFlowosAIKey(){if(flowosAIBusy)return;setFlowosAIBusy(true);try{await deleteFlowOSAIAPIKey(flowosAISettings.provider);const next={...flowosAISettings,enabled:false};await saveFlowOSAISettings(next);setFlowosAISettings(next);setFlowosAIKeySaved(false);setFlowosAIStatus(t('API key eliminata.'));}catch(e){showAlert(t('FlowOS AI'),e instanceof Error?e.message:'Eliminazione API key non riuscita.');}finally{setFlowosAIBusy(false);}}
+  async function saveFlowosAIKey(){if(flowosAIBusy)return;setFlowosAIBusy(true);try{await saveFlowOSAIAPIKey(flowosAISettings.provider,flowosAIApiKey);setFlowosAIApiKey('');setFlowosAIKeySaved(true);setFlowosAIStatusKind('success');setFlowosAIStatus(t('API key salvata.'));}catch(e){setFlowosAIStatusKind('error');setFlowosAIStatus(e instanceof Error?e.message:t('Inserisci una API key valida.'));}finally{setFlowosAIBusy(false);}}
+  async function removeFlowosAIKey(){if(flowosAIBusy)return;setFlowosAIBusy(true);try{await deleteFlowOSAIAPIKey(flowosAISettings.provider);const next={...flowosAISettings,enabled:false};await saveFlowOSAISettings(next);setFlowosAISettings(next);setFlowosAIKeySaved(false);setFlowosAIStatusKind('info');setFlowosAIStatus(t('API key eliminata.'));}catch(e){showAlert(t('FlowOS AI'),e instanceof Error?e.message:'Eliminazione API key non riuscita.');}finally{setFlowosAIBusy(false);}}
   async function toggleFlowosAI(enabled:boolean){if(enabled&&!flowosAIKeySaved){showAlert(t('FlowOS AI'),t('La API key non è ancora configurata. Salvala prima di attivare FlowOS AI.'));return;}await persistFlowosAISettings({...flowosAISettings,enabled});}
-  async function testFlowosAI(){if(flowosAIBusy)return;setFlowosAIBusy(true);setFlowosAIStatus('');try{const result=await testFlowOSAIConnection(flowosAISettings);setFlowosAIStatus(result.trim()||t('Connessione AI verificata.'));}catch(e){showAlert(t('FlowOS AI'),e instanceof Error?e.message:'Verifica della connessione AI non riuscita.');}finally{setFlowosAIBusy(false);}}
+  async function testFlowosAI(){if(flowosAIBusy)return;setFlowosAIBusy(true);setFlowosAIStatus('');try{await testFlowOSAIConnection(flowosAISettings);const message=t('Connessione AI verificata. Il modello ha risposto correttamente.');setFlowosAIStatusKind('success');setFlowosAIStatus(message);recordDiagnostic('flowos-ai-connection-success',{provider:flowosAISettings.provider,model:flowosAISettings.model});}catch(e){const message=e instanceof Error?e.message:'Verifica della connessione AI non riuscita.';setFlowosAIStatusKind('error');setFlowosAIStatus(message);recordDiagnostic('flowos-ai-connection-failed',{provider:flowosAISettings.provider,model:flowosAISettings.model,message},'error');}finally{setFlowosAIBusy(false);}}
   async function updateFlowosAIModel(model:string){const next={...flowosAISettings,model};setFlowosAISettings(next);try{await saveFlowOSAISettings(next);}catch(e){showAlert(t('FlowOS AI'),e instanceof Error?e.message:'Salvataggio modello AI non riuscito.');}}
 
   const authMissing=missingAuth(google,error);
@@ -387,9 +388,11 @@ export default function Me(){
       <Text style={styles.item}>{t('API key del provider')}</Text><TextInput value={flowosAIApiKey} onChangeText={setFlowosAIApiKey} placeholder={t('Inserisci la API key per il provider selezionato.')} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input}/>
       <View style={styles.actions}><Button style={styles.actionButton} label={t('Salva API key')} onPress={()=>{void saveFlowosAIKey();}} disabled={!flowosAIApiKey.trim()||flowosAIBusy} loading={flowosAIBusy}/><Button style={styles.actionButton} secondary label={t('Elimina API key')} onPress={()=>{void removeFlowosAIKey();}} disabled={!flowosAIKeySaved||flowosAIBusy}/></View>
       <Text style={styles.meta}>{flowosAIKeySaved?t('API key salvata in modo protetto su questo dispositivo. Non viene sincronizzata con FlowOS o Google.'):t('Stato API key')+': '+t('Non configurata')}</Text>
-      <Button secondary label={t('Verifica connessione')} onPress={()=>{void testFlowosAI();}} disabled={!flowosAIKeySaved||flowosAIBusy}/>
-      <Button secondary label={t('Apri strumenti AI')} onPress={()=>router.push('/ai-tools' as never)} disabled={!flowosAISettings.enabled||!flowosAIKeySaved}/>
-      {flowosAIStatus?<Text style={styles.meta}>{flowosAIStatus}</Text>:null}
+      <View style={{gap:12}}>
+        <Button secondary label={t('Verifica connessione')} onPress={()=>{void testFlowosAI();}} disabled={!flowosAIKeySaved||flowosAIBusy} loading={flowosAIBusy}/>
+        <Button secondary label={t('Apri strumenti AI')} onPress={()=>router.push('/ai-tools' as never)} disabled={!flowosAISettings.enabled||!flowosAIKeySaved}/>
+      </View>
+      {flowosAIStatus?<Text accessibilityLiveRegion="polite" style={[styles.meta,{fontWeight:'700',color:flowosAIStatusKind==='success'?palette.success:flowosAIStatusKind==='error'?palette.danger:palette.muted}]}>{flowosAIStatus}</Text>:null}
       <Text style={styles.meta}>{t('Prima di ogni operazione AI viene richiesta una conferma. In base alla funzione, possono essere inviati al provider selezionato la trascrizione vocale e i titoli delle attività, il titolo e la data di un’occasione personale, la richiesta e le fonti inserite oppure destinatario, obiettivo e contesto del messaggio. Note e descrizioni delle attività non vengono inviate dai comandi vocali e dalle occasioni personali.')}</Text>
       <Text style={styles.meta}>{t('FlowOS non paga le richieste AI: il provider addebita direttamente l’utilizzo alla persona proprietaria della API key.')}</Text>
       <Text style={styles.meta}>{t('Il livello gratuito e i relativi limiti dipendono dal provider e possono cambiare. Alcuni provider possono utilizzare i contenuti inviati per migliorare i propri servizi. Non inviare dati riservati o sensibili e verifica le condizioni del provider.')}</Text>
