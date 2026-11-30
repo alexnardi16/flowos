@@ -251,12 +251,12 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
       let gmailConversation: { threads: Array<{id:string;subject:string;messages:Array<{from:string;to:string;date:string;body:string}>}> } | null = null;
       if (gmailQuery) {
         const consentMessage = language==='fr'
-          ? 'FlowOS recherchera une conversation Gmail liée à cette tâche. Le titre de la tâche et les messages trouvés seront transmis au fournisseur AI sélectionné pour préparer une réponse. Aucun message ne sera envoyé.'
+          ? 'FlowOS recherchera une conversation Gmail liée à cette tâche. Le titre, les détails de l’activité et les messages Gmail trouvés seront transmis au fournisseur AI sélectionné pour préparer une réponse. Aucun message ne sera envoyé.'
           : language==='en'
-          ? 'FlowOS will search Gmail for a conversation related to this task. The task title and matching messages will be sent to your selected AI provider to draft a reply. Nothing will be sent.'
+          ? 'FlowOS will search Gmail for a conversation related to this task. The task title, activity details and matching Gmail messages will be sent to your selected AI provider to draft a reply. Nothing will be sent.'
           : language==='es'
-          ? 'FlowOS buscará en Gmail una conversación relacionada con esta tarea. El título y los mensajes encontrados se enviarán al proveedor AI seleccionado para preparar una respuesta. No se enviará ningún mensaje.'
-          : 'FlowOS cercherà in Gmail una conversazione relativa a questa task. Il titolo della task e i messaggi trovati saranno inviati al provider AI selezionato per preparare una risposta. Nessun messaggio verrà inviato.';
+          ? 'FlowOS buscará en Gmail una conversación relacionada con esta tarea. El título, los detalles de la actividad y los mensajes de Gmail encontrados se enviarán al proveedor AI seleccionado para preparar una respuesta. No se enviará ningún mensaje.'
+          : 'FlowOS cercherà in Gmail una conversazione relativa a questa task. Il titolo, i dettagli dell’attività e i messaggi Gmail trovati saranno inviati al provider AI selezionato per preparare una risposta. Nessun messaggio verrà inviato.';
         if (!await showConfirm(language==='fr'?'Autoriser la proposition AI':language==='en'?'Allow AI suggestion':language==='es'?'Autorizar propuesta AI':'Autorizza proposta AI', consentMessage, language==='fr'?'Continuer':language==='en'?'Continue':language==='es'?'Continuar':'Continua')) return;
         try {
           gmailConversation = await searchGmailConversation(gmailQuery);

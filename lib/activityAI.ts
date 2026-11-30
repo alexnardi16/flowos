@@ -4,12 +4,14 @@ import type { Language } from '@/lib/i18n';
 type GmailThread = { subject?: string; messages?: Array<{ from?: string; to?: string; date?: string; body?: string }> };
 
 export function getGmailSearchQuery(title: string, language: Language): string | null {
-  const hasReplyIntent = /\b(reply|respond|answer|rispond|risposta|répond|repond|contesta|responder)\b/i.test(title);
-  const hasEmailChannel = /\b(email|e-mail|mail|gmail|courriel|correo)\b/i.test(title);
+  const locale = language === 'it' ? 'it-IT' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'en-GB';
+  const normalizedTitle = title.toLocaleLowerCase(locale);
+  const hasReplyIntent = /\b(reply|respond|answer|rispond|risposta|répond|repond|contesta|responder)\b/i.test(normalizedTitle);
+  const hasEmailChannel = /\b(email|e-mail|mail|gmail|courriel|correo)\b/i.test(normalizedTitle);
   if (!hasReplyIntent || !hasEmailChannel) return null;
   const cleaned = title
     .replace(/\b(reply to|respond to|answer|rispondere a|rispondere|rispondi a|rispondi|risposta a|répondre à|répondre|réponds à|réponds|contesta a|responder a|responder|responde a|responde|email|e-mail|mail|gmail|courriel|correo|per|via|by|to|a|à|por)\b/gi, ' ')
-    .replace(/[,:;.!?()[\]{}]/g, ' ')
+    .replace(/[,:;.!?(){}\[\]]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   return cleaned.length >= 2 ? cleaned.slice(0, 100) : null;

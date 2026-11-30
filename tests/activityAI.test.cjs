@@ -11,6 +11,10 @@ test('activity AI proposal supports email reply intent and Gmail context', () =>
   assert.match(source, /latest message/);
   assert.match(manage, /Proposta con AI/);
   assert.match(manage, /copyAIProposal/);
+  const widget = fs.readFileSync('lib/widgetSync.ts', 'utf8');
+  const store = fs.readFileSync('lib/store.ts', 'utf8');
+  assert.ok(widget.includes('if(forceRefresh||calendarRenderSignature'));
+  assert.ok(store.includes('syncTodayWidget(commitments,new Date(),true)'));
 });
 test('Gmail access is explicit and read-only', () => {
   assert.match(workspace, /gmail\.readonly/);
