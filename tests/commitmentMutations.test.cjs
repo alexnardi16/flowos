@@ -148,7 +148,7 @@ test('recurring completion offers occurrence or series while widget completion r
 });
 
 test('Manage can stop a local recurrence series instead of silently retaining its recurrence rule',()=>{
-  assert.match(manageSource,/repeat === 'none' && \(item\.recurrenceRule \|\| item\.recurrenceSeriesId\)/);
+  assert.match(manageSource,/if\(!kindChanged&&repeat==='none'&&\(item\.recurrenceRule\|\|item\.recurrenceSeriesId\)\)await stopRecurrenceSeries\(item\.id\)/);
   assert.match(manageSource,/recurrenceRule: repeat !== 'none' \?/);
   assert.match(manageSource,/recurrenceSeriesId: repeat !== 'none' \? item\.recurrenceSeriesId : undefined/);
   assert.match(storeSource,/stopRecurrenceSeries:\(id:string\)=>Promise<void>/);
