@@ -74,14 +74,14 @@ export default function AIToolsScreen(){
    <View style={styles.tabs}>{(['research','products','email'] as FlowOSAIToolMode[]).map(item=><Text key={item} onPress={()=>{setMode(item);setResult('');}} style={[styles.tab,mode===item&&styles.tabActive]}>{t(item==='research'?'Ricerca web':item==='products'?'Confronta prodotti':'Email e messaggi')}</Text>)}</View>
    <Card>
     {mode==='research'||mode==='products'?<>
-     {field(t(mode==='research'?'Richiesta di ricerca':'Confronta questi prodotti'),query,setQuery,mode==='research'?'Es. Analizza le prospettive delle batterie allo stato solido':'Es. Confronta Ergobaby Omni Breeze e Love Radius HoodieCarrier 2',true)}
+     {field(t(mode==='research'?'Richiesta di ricerca':'Confronta questi prodotti'),query,setQuery,mode==='research'?t('Es. Analizza le prospettive delle batterie allo stato solido'):t('Es. Confronta due prodotti specifici e indica i modelli esatti'),true)}
      <Text style={styles.meta}>{t('La risposta è generata esclusivamente dal modello AI. Non vengono aperti siti web né consultate fonti in tempo reale: verifica autonomamente i dati che possono cambiare, come prezzi e disponibilità.')}</Text>
     </>:<>
      <Text style={styles.label}>{t('Canale')}</Text>
      <View style={styles.tabs}>{(['email','linkedin','whatsapp'] as Channel[]).map(value=><Text key={value} onPress={()=>setChannel(value)} style={[styles.tab,channel===value&&styles.tabActive]}>{t(value==='email'?'Email':value==='linkedin'?'Messaggio LinkedIn':'Messaggio WhatsApp')}</Text>)}</View>
-     {field(t('Destinatario'),recipient,setRecipient,'Es. Nome e cognome oppure ruolo del recruiter')}
-     {field(t('Contesto e informazioni da includere'),context,setContext,'Spiega liberamente cosa vuoi comunicare, i fatti e i dettagli utili...',true)}
-     {channel==='email'?field(t('Oggetto email'),subject,setSubject,'Es. Follow-up dopo il colloquio'):null}
+     {field(t('Destinatario'),recipient,setRecipient,t('Es. Nome e cognome oppure ruolo del recruiter'))}
+     {field(t('Contesto e informazioni da includere'),context,setContext,t('Spiega liberamente cosa vuoi comunicare, i fatti e i dettagli utili...'),true)}
+     {channel==='email'?field(t('Oggetto email'),subject,setSubject,t('Es. Follow-up dopo il colloquio')):null}
      <Text style={styles.label}>{t('Tono')}</Text>
      <View style={styles.tabs}>{TONES.map(value=><Text key={value} onPress={()=>setTone(value)} style={[styles.tab,tone===value&&styles.tabActive]}>{t(value)}</Text>)}</View>
      <Text style={styles.label}>{t('Lingua del messaggio')}</Text>
