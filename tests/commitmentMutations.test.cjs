@@ -177,13 +177,14 @@ test('background mutation pushes wait for an active full Google sync to finish b
 });
 
 test('changing a Google-linked activity type deletes the old remote resource before recreating it',()=>{
-  assert.match(storeSource,/detachGoogleResourceForKindChange:\(id:string\)=>Promise<void>/);
-  const start=storeSource.indexOf('detachGoogleResourceForKindChange:async');
+  assert.match(storeSource,/convertCommitmentKind:\(commitment:Commitment\)=>Promise<void>/);
+  const start=storeSource.indexOf('convertCommitmentKind:async');
   const end=storeSource.indexOf('removeSeriesFromGoogle:async',start);
-  const detach=storeSource.slice(start,end);
-  assert.match(detach,/await deleteCommitmentAlsoFromGoogle\(item\)/);
+  const conversion=storeSource.slice(start,end);
+  assert.match(conversion,/if\(previous\.externalId\)await deleteCommitmentAlsoFromGoogle\(previous\)/);
+  assert.match(conversion,/upsertCommitmentState\(latest,updated\)/);
+  assert.match(manageSource,/if\(kindChanged\)await convertCommitmentKind\(updated\);else await updateCommitment\(updated\)/);
   assert.match(manageSource,/if\(kindChanged&&item\.externalId\)/);
-  assert.match(manageSource,/await detachGoogleResourceForKindChange\(item\.id\)/);
   assert.match(manageSource,/externalId:kindChanged\?undefined:item\.externalId/);
   assert.match(manageSource,/googleRecurringEventId:kindChanged\?undefined:item\.googleRecurringEventId/);
 });
