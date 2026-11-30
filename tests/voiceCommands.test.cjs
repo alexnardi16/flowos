@@ -97,7 +97,8 @@ test('does not select the first activity when duplicate titles are exact matches
 test('Android speech recognition does not force offline mode and logs failures without adding an AI speech SDK', () => {
   const source = fs.readFileSync('lib/voiceCommands.ts', 'utf8');
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-  assert.match(source, /android\.speech\.extra\.PREFER_OFFLINE':false/);\n  assert.match(source, /voice-command-failed/);
+  assert.match(source, /android\.speech\.extra\.PREFER_OFFLINE':false/);
+  assert.match(source, /voice-command-failed/);
   const dependencies = { ...pkg.dependencies, ...pkg.devDependencies };
   assert.equal(Object.keys(dependencies).some(name => /openai|anthropic|gemini|speech-to-text|whisper/i.test(name)), false);
 });
