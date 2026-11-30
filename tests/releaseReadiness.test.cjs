@@ -199,14 +199,14 @@ test('FlowOS AI release disclosures remain opt-in, provider-direct and documente
   assert.match(inAppPrivacy, /Apri informativa completa/);
   assert.match(inAppPrivacy, /FlowOS AI/);
   assert.match(login, /router\.push\('\/privacy-policy'\)/);
-  assert.match(settings, /Prima di ogni operazione AI viene richiesta una conferma/);
+  assert.match(settings, /FlowOS chiede una conferma/);
   assert.match(ai, /SecureStore\.setItemAsync/);
   assert.match(ai, /SecureStore\.getItemAsync/);
   assert.match(ai, /fetch\(r\.url/);
   assert.match(ai, /requireEnabled\(s\)/);
   assert.match(aiTools, /getFlowOSAIProvider\(settings\.provider\)\.label/);
-  assert.match(aiTools, /La richiesta di ricerca e le fonti inserite saranno inviate direttamente a \{\{provider\}\}/);
-  assert.match(aiTools, /Il destinatario, lo scopo e il contesto del messaggio saranno inviati direttamente a \{\{provider\}\}/);
+  assert.match(aiTools, /La richiesta sarà inviata direttamente a \{\{provider\}\} per essere elaborata dall’AI/);
+  assert.match(aiTools, /Il destinatario e il contesto del messaggio saranno inviati direttamente a \{\{provider\}\}/);
   assert.match(privacy, /FlowOS AI is optional and is OFF by default/);
   assert.match(privacy, /selected AI provider/);
   assert.match(privacyIt, /FlowOS AI è facoltativa ed è disattivata per impostazione predefinita/);
