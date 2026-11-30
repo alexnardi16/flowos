@@ -2,6 +2,7 @@ import { FeedbackPressable as Pressable } from '@/components/FeedbackPressable';
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Clipboard from 'expo-clipboard';
 import DateTimePicker from '@expo/ui/community/datetime-picker';
 import { Button, Card, SectionTitle, palette, showAlert, showConfirm, getTypeScale, useAppDensity } from '@/components/ui';
 import { friendlyCalendarName, getGoogleWorkspaceStatus, type GoogleCalendar, type GoogleTaskList } from '@/lib/googleWorkspace';
@@ -15,6 +16,9 @@ import { localeForLanguage, t, useLanguage } from '@/lib/i18n';
 import { formatDurationPreview } from '@/lib/durationPreview';
 import { formatRecurrenceSummary } from '@/lib/recurrenceSummary';
 import { parseActivityTitle, formatActivityTitle, type ActivityMarkers } from '@/lib/activityMarkers';
+import { generateFlowOSAIText, loadFlowOSAISettings, hasFlowOSAIAPIKey } from '@/lib/flowosAI';
+import { searchGmailConversation, requestGoogleGmailReadAccess } from '@/lib/googleWorkspace';
+import { buildCommitmentProposalPrompt, getGmailSearchQuery } from '@/lib/activityAI';
 
 type RepeatOption = 'none' | RecurrenceFrequency;
 const REPEAT_KEYS: Record<RepeatOption, string> = { none: 'Non ripetere', daily: 'Ogni giorno', weekly: 'Ogni settimana', monthly: 'Ogni mese', yearly: 'Ogni anno' };
@@ -106,6 +110,9 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   const [customHours, setCustomHours] = useState('');
   const [customMinutes, setCustomMinutes] = useState('');
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiProposal, setAiProposal] = useState('');
+  const [aiSourceLabel, setAiSourceLabel] = useState('');
   const initialReminderMinutes=[...(item.reminders??[]).map(reminder=>reminder.minutesBefore),...((item.reminders??[]).some(reminder=>reminder.minutesBefore===0)?[]:[0])].sort((a,b)=>a-b).join(',');
   const currentReminderMinutes=reminders.map(reminder=>reminder.minutesBefore).sort((a,b)=>a-b).join(',');
   const hasUnsavedChanges=title!==parsedTitle.title||JSON.stringify(markers)!==JSON.stringify(parsedTitle.markers)||kind!==item.kind||allDay!==Boolean(item.allDay)||dateStr!==toDateInput(item[dateField],item.allDay)||timeStr!==toTimeInput(item[dateField],item.allDay)||repeat!==(item.recurrenceRule?.frequency??'none')||repeatUntil!==(item.recurrenceRule?.until?toDateInput(item.recurrenceRule.until,false):item.recurrenceSeriesEndAt?toDateInput(item.recurrenceSeriesEndAt,false):'')||Number(days)!==Math.floor(item.durationMinutes/1440)||Number(hours)!==Math.floor((item.durationMinutes%1440)/60)||Number(minutes)!==item.durationMinutes%60||priority!==String(item.priority??'')||location!==(item.location??'')||notes!==(item.notes??'')||link!==(item.link??'')||description!==(item.description??'')||(Boolean(item.googleCalendarId)&&calendarId!==item.googleCalendarId)||(Boolean(item.googleTaskListId)&&taskListId!==item.googleTaskListId)||currentReminderMinutes!==initialReminderMinutes;
@@ -231,6 +238,74 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
 
   const previewDurationMinutes=Math.max(1,(Number(days)||0)*1440+(Number(hours)||0)*60+(Number(minutes)||0));
   const isFlowOSOnly = !item.externalId;
+  async function proposeWithAI() {
+    if (aiBusy) return;
+    setAiBusy(true);
+    setAiProposal('');
+    setAiSourceLabel('');
+    try {
+      const settings = await loadFlowOSAISettings();
+      if (!settings.enabled) throw new Error(language==='fr'?'Active FlowOS AI dans les paramètres.':language==='en'?'Enable FlowOS AI in Settings.':language==='es'?'Activa FlowOS AI en Ajustes.':'Attiva FlowOS AI nelle Impostazioni.');
+      if (!await hasFlowOSAIAPIKey(settings.provider)) throw new Error(language==='fr'?'Configure d’abord la clé API du fournisseur AI.':language==='en'?'Configure the AI provider API key first.':language==='es'?'Configura primero la clave API del proveedor AI.':'Configura prima la API key del provider AI.');
+      const gmailQuery = kind === 'task' ? getGmailSearchQuery(title.trim() || item.title, language) : null;
+      let gmailConversation: { threads: Array<{id:string;subject:string;messages:Array<{from:string;to:string;date:string;body:string}>}> } | null = null;
+      if (gmailQuery) {
+        const consentMessage = language==='fr'
+          ? 'FlowOS recherchera une conversation Gmail liée à cette tâche. Le titre de la tâche et les messages trouvés seront transmis au fournisseur AI sélectionné pour préparer une réponse. Aucun message ne sera envoyé.'
+          : language==='en'
+          ? 'FlowOS will search Gmail for a conversation related to this task. The task title and matching messages will be sent to your selected AI provider to draft a reply. Nothing will be sent.'
+          : language==='es'
+          ? 'FlowOS buscará en Gmail una conversación relacionada con esta tarea. El título y los mensajes encontrados se enviarán al proveedor AI seleccionado para preparar una respuesta. No se enviará ningún mensaje.'
+          : 'FlowOS cercherà in Gmail una conversazione relativa a questa task. Il titolo della task e i messaggi trovati saranno inviati al provider AI selezionato per preparare una risposta. Nessun messaggio verrà inviato.';
+        if (!await showConfirm(language==='fr'?'Autoriser la proposition AI':language==='en'?'Allow AI suggestion':language==='es'?'Autorizar propuesta AI':'Autorizza proposta AI', consentMessage, language==='fr'?'Continuer':language==='en'?'Continue':language==='es'?'Continuar':'Continua')) return;
+        try {
+          gmailConversation = await searchGmailConversation(gmailQuery);
+          setAiSourceLabel(gmailConversation.threads.length
+            ? (language==='fr'?'Conversation Gmail utilisée':language==='en'?'Gmail conversation used':language==='es'?'Conversación de Gmail utilizada':'Conversazione Gmail utilizzata')
+            : (language==='fr'?'Aucune conversation Gmail trouvée':language==='en'?'No Gmail conversation found':language==='es'?'No se encontró ninguna conversación de Gmail':'Nessuna conversazione Gmail trovata'));
+        } catch (gmailError) {
+          const message = gmailError instanceof Error ? gmailError.message : String(gmailError);
+          if (/GMAIL_PERMISSION_REQUIRED|Gmail.*autorisé|Gmail.*permission/i.test(message)) {
+            const ask = await showConfirm(language==='fr'?'Accès Gmail nécessaire':language==='en'?'Gmail access required':language==='es'?'Se necesita acceso a Gmail':'Accesso a Gmail necessario', message, language==='fr'?'Autoriser Gmail':language==='en'?'Authorize Gmail':language==='es'?'Autorizar Gmail':'Autorizza Gmail');
+            if (ask) await requestGoogleGmailReadAccess();
+            return;
+          }
+          throw gmailError;
+        }
+      } else {
+        const consentMessage = language==='fr'
+          ? 'Le titre, la date et les détails de cette activité seront transmis au fournisseur AI sélectionné pour préparer une proposition. Aucune action ne sera exécutée automatiquement.'
+          : language==='en'
+          ? 'The title, date and details of this activity will be sent to your selected AI provider to prepare a suggestion. No action will be performed automatically.'
+          : language==='es'
+          ? 'El título, la fecha y los detalles de esta actividad se enviarán al proveedor AI seleccionado para preparar una propuesta. No se realizará ninguna acción automáticamente.'
+          : 'Il titolo, la data e i dettagli di questa attività saranno inviati al provider AI selezionato per preparare una proposta. Nessuna azione verrà eseguita automaticamente.';
+        if (!await showConfirm(language==='fr'?'Autoriser la proposition AI':language==='en'?'Allow AI suggestion':language==='es'?'Autorizar propuesta AI':'Autorizza proposta AI', consentMessage, language==='fr'?'Continuer':language==='en'?'Continue':language==='es'?'Continuar':'Continua')) return;
+      }
+      const when = combine(dateStr, timeStr, allDay);
+      const prompt = buildCommitmentProposalPrompt({
+        item: { ...item, title: title.trim() || item.title, kind, scheduledAt: kind === 'event' ? when : item.scheduledAt, dueAt: kind === 'task' ? when : item.dueAt, location: location.trim() || undefined, notes: notes.trim() || undefined, description: description.trim() || undefined, link: link.trim() || undefined },
+        language,
+        gmailConversation,
+      });
+      const result = await generateFlowOSAIText(prompt, { maxOutputTokens: 700, timeoutMs: 30000 });
+      setAiProposal(result.trim());
+    } catch (error) {
+      showAlert(t('FlowOS AI'), error instanceof Error ? error.message : t('Generazione della proposta non riuscita.'));
+    } finally {
+      setAiBusy(false);
+    }
+  }
+  async function copyAIProposal() {
+    if (!aiProposal) return;
+    try {
+      await Clipboard.setStringAsync(aiProposal);
+      showAlert(t('FlowOS AI'), language==='fr'?'Proposition copiée.':language==='en'?'Suggestion copied.':language==='es'?'Propuesta copiada.':'Proposta copiata.');
+    } catch {
+      showAlert(t('FlowOS AI'), language==='fr'?'Copie impossible.':language==='en'?'Could not copy.':language==='es'?'No se pudo copiar.':'Copia non riuscita.');
+    }
+  }
+
   const destinationName = useMemo(() => {
     if (kind === 'event') { const calendar = calendars.find((entry) => entry.google_calendar_id === calendarId); return calendar ? friendlyCalendarName(calendar.summary, ownEmail, language) : undefined; }
     return taskLists.find((entry) => entry.google_task_list_id === taskListId)?.title;
@@ -278,6 +353,12 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
       </Card>
       <Pressable onPress={() => setShowDetails((value) => !value)} style={styles.detailsToggle}><Text style={styles.detailsToggleText}>{showDetails ? t('Nascondi dettagli facoltativi') : t('Aggiungi descrizione, note, luogo o link')}</Text><Text style={styles.chevron}>{showDetails ? '−' : '+'}</Text></Pressable>{showDetails ? <Card><Field label={t('Descrizione')} value={description} onChangeText={setDescription} multiline placeholder={t('Informazioni principali')}/><Field label={t('Note private')} value={notes} onChangeText={setNotes} multiline placeholder={t('Dettagli utili per te')}/><Field label={t('Luogo')} value={location} onChangeText={setLocation} placeholder={t('Indirizzo o luogo')}/><Field label={t('Link')} value={link} onChangeText={setLink} keyboardType="url" autoCapitalize="none" placeholder="https://…"/></Card> : null}
 
+      <Card style={styles.aiCard}>
+        <View style={styles.aiHeader}><Text style={styles.aiTitle}>{language==='fr'?'Proposition AI':language==='en'?'AI suggestion':language==='es'?'Propuesta AI':'Proposta con AI'}</Text><Text style={styles.aiHint}>{language==='fr'?'Prépare une action concrète à partir de cette activité.':language==='en'?'Prepare a concrete next step based on this activity.':language==='es'?'Prepara una acción concreta a partir de esta actividad.':'Prepara un’azione concreta a partire da questa attività.'}</Text></View>
+        <Button label={language==='fr'?'Générer une proposition':language==='en'?'Generate suggestion':language==='es'?'Generar propuesta':'Genera proposta'} onPress={()=>void proposeWithAI()} loading={aiBusy} disabled={aiBusy||busy}/>
+        {aiSourceLabel ? <Text style={styles.aiHint}>{aiSourceLabel}</Text> : null}
+        {aiProposal ? <><View style={styles.aiProposalBox}><Text selectable style={styles.aiProposalText}>{aiProposal}</Text></View><Button secondary label={language==='fr'?'Copier la proposition':language==='en'?'Copy suggestion':language==='es'?'Copiar propuesta':'Copia proposta'} onPress={()=>void copyAIProposal()}/></> : null}
+      </Card>
       <Card style={styles.preview}><View style={styles.previewRow}><Text style={styles.previewTitle}>{formatActivityTitle(title.trim()||parsedTitle.title,markers)||t('Titolo')}</Text><Text style={styles.previewDestination}>{destinationName??t('nessuna disponibile')}</Text></View><Text style={styles.previewMeta}>{dateStr}{allDay?' · '+t('Tutto il giorno'):' · '+timeStr+' · '+formatDurationPreview(previewDurationMinutes,language)}</Text></Card>
       {item.status!=='done' ? <Button secondary label={t('Completa')} onPress={() => requestComplete(item,(id,scope)=>complete(id,scope).then(()=>onClose()))} disabled={busy}/> : <Button secondary label={t('Annulla Completamento')} onPress={() => void undoCompletion()} disabled={busy}/>}
       {isFlowOSOnly ? <View style={styles.section}><Text style={styles.sectionTitle}>{t('Solo su FlowOS')}</Text><Text style={styles.help}>{t('Questo elemento non è mai stato sincronizzato con Google.')}</Text><Button secondary label={t('Sincronizza con Google')} onPress={() => void syncNow()} disabled={busy}/></View> : null}
@@ -299,6 +380,12 @@ const styles = StyleSheet.create({
   wrap:{padding:20,paddingTop:50,paddingBottom:24,gap:8,backgroundColor:palette.bg},
   stickyFooter:{flexDirection:'row',gap:8,paddingHorizontal:20,paddingTop:12,paddingBottom:12,borderTopWidth:1,borderTopColor:palette.border,backgroundColor:palette.bg},
   preview:{gap:8,backgroundColor:palette.card,marginTop:12},
+  aiCard:{gap:9,marginTop:10,borderWidth:1,borderColor:palette.primary},
+  aiHeader:{gap:4},
+  aiTitle:{fontSize:15,fontWeight:'800',color:palette.primary},
+  aiHint:{fontSize:12,lineHeight:17,color:palette.muted},
+  aiProposalBox:{borderWidth:1,borderColor:palette.border,borderRadius:12,padding:12,backgroundColor:palette.bg},
+  aiProposalText:{fontSize:14,lineHeight:21,color:palette.ink},
   previewRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10},
   previewTitle:{fontSize:16,fontWeight:'700',color:palette.ink,flexShrink:1},
   previewDestination:{fontSize:12,color:palette.muted,flexShrink:1},

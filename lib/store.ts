@@ -21,7 +21,7 @@ import { t } from './i18n';
 import { activityDayDates, activityOccursOnDate, isMultiDayActivity } from './commitmentVisibility';
 import { runWithConcurrency } from './asyncBatch';
 
-function refreshWidget(commitments:Commitment[]){void syncTodayWidget(commitments).catch(()=>undefined);}
+function refreshWidget(commitments:Commitment[]){void syncTodayWidget(commitments,new Date(),true).catch(()=>undefined);}
 function refreshNotifications(commitments:Commitment[]){if(Platform.OS==='web')return;void import('./reminderEngine').then(({runReminderEngine})=>runReminderEngine(commitments)).catch(()=>undefined);}
 let taskRolloverInFlight:Promise<void>|null=null;
 const googleRetryTimers=new Map<string,ReturnType<typeof setTimeout>>();

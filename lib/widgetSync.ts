@@ -21,7 +21,7 @@ let lastCalendarRenderedSignature:string|null=null;
 let lastCalendarPageCacheSignature:string|null=null;
 
 
-async function performWidgetSync(commitments: Commitment[], now: Date = new Date()) {
+async function performWidgetSync(commitments: Commitment[], now: Date = new Date(), forceRefresh = false) {
   const startedAt=Date.now();
   try {
     const [language,appearance]=await Promise.all([getLanguage(),getWidgetAppearance()]);
@@ -67,7 +67,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       const todayButtonBackgroundColor=colorWithOpacity(appearance.today.buttonBackgroundColor,appearance.today.buttonBackgroundOpacity);
       const todayButtonTextColor=colorWithOpacity(appearance.today.buttonTextColor,appearance.today.buttonTextOpacity);
       const todaySignature=JSON.stringify({dateKey:glance.dateKey,items,language,backgroundColor:todayBackgroundColor,textColor:todayTextColor,buttonBackgroundColor:todayButtonBackgroundColor,buttonTextColor:todayButtonTextColor,transparentUnusedSpace:appearance.todayTransparentUnusedSpace,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor});
-      if(todaySignature!==lastTodayWidgetSignature){
+      if(forceRefresh||todaySignature!==lastTodayWidgetSignature){
         await requestWidgetUpdate({widgetName:'TodayAndroidWidget',renderWidget:()=>React.createElement(TodayWidget,{items,language,backgroundColor:todayBackgroundColor,textColor:todayTextColor,buttonBackgroundColor:todayButtonBackgroundColor,buttonTextColor:todayButtonTextColor,transparentUnusedSpace:appearance.todayTransparentUnusedSpace,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor})});
         lastTodayWidgetSignature=todaySignature;
       }else{
@@ -90,7 +90,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         calendarNames:calendarNames?[...calendarNames.entries()]:null,
         appearance
       });
-      if(calendarInputSignature!==lastCalendarInputSignature||!cachedCalendarWeeks||!cachedCalendarPayload){
+      if(forceRefresh||calendarInputSignature!==lastCalendarInputSignature||!cachedCalendarWeeks||!cachedCalendarPayload){
         const {weeks:rawWeeks}=buildCalendarWidgetData(commitments,syncEndDate,now,calendarNames,language,appearance.showCompletedCalendarEvents,appearance.showCompletedCalendarTasks);
         cachedCalendarWeeks=rawWeeks.map(week=>({...week,days:week.days.map(day=>({...day,items:day.items.map(item=>{
           const source=commitmentById.get(item.id);
@@ -110,7 +110,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         await AsyncStorage.setItem('flowos-calendar-widget-v2',payload);
       }
       const page=getCalendarWidgetPage(allWeeks);
-      if(lastCalendarPageCacheSignature!==calendarInputSignature){
+      if(forceRefresh||lastCalendarPageCacheSignature!==calendarInputSignature){
         const pageCache=buildCalendarWidgetPageCache(allWeeks,language,now);
         try{await AsyncStorage.multiSet(pageCache.entries);await AsyncStorage.setItem(CALENDAR_WIDGET_PAGE_CACHE_META_KEY,pageCache.metadata);lastCalendarPageCacheSignature=calendarInputSignature;}catch(error){recordDiagnostic('calendar-widget-page-cache-write-failed',error,'warn');}
       }
@@ -131,7 +131,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         buttonBackgroundColor:calendarButtonBackgroundColor,
         buttonTextColor:calendarButtonTextColor,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor,todaySurfaceColor:widgetTodaySurfaceColor
       });
-      if(calendarRenderSignature!==lastCalendarRenderedSignature){
+      if(forceRefresh||calendarRenderSignature!==lastCalendarRenderedSignature){
         await requestWidgetUpdate({widgetName:'CalendarAndroidWidget',renderWidget:()=>React.createElement(CalendarWidget,{
           weeks:page.weeks,hasOlderWeeks:page.hasOlderWeeks,hasNewerWeeks:page.hasNewerWeeks,language,
           backgroundColor:calendarBackgroundColor,textColor:calendarTextColor,
@@ -156,6 +156,7 @@ let widgetSyncRunning = false;
 let widgetSyncPending = false;
 let latestWidgetCommitments: Commitment[] | null = null;
 let latestWidgetNow = new Date();
+let latestWidgetForceRefresh = false;
 let widgetSyncWaiters: Array<() => void> = [];
 
 async function flushWidgetSyncQueue() {
@@ -166,8 +167,10 @@ async function flushWidgetSyncQueue() {
       widgetSyncPending = false;
       const commitments = latestWidgetCommitments ?? [];
       const now = latestWidgetNow;
+      const forceRefresh = latestWidgetForceRefresh;
       latestWidgetCommitments = null;
-      await performWidgetSync(commitments, now);
+      latestWidgetForceRefresh = false;
+      await performWidgetSync(commitments, now, forceRefresh);
     } while (widgetSyncPending || latestWidgetCommitments);
   } finally {
     widgetSyncRunning = false;
@@ -176,9 +179,10 @@ async function flushWidgetSyncQueue() {
   }
 }
 
-export function syncTodayWidget(commitments: Commitment[], now: Date = new Date()): Promise<void> {
+export function syncTodayWidget(commitments: Commitment[], now: Date = new Date(), forceRefresh = false): Promise<void> {
   latestWidgetCommitments = commitments;
   latestWidgetNow = now;
+  latestWidgetForceRefresh = latestWidgetForceRefresh || forceRefresh;
   widgetSyncPending = true;
   if (widgetSyncTimer) clearTimeout(widgetSyncTimer);
   const promise = new Promise<void>(resolve => widgetSyncWaiters.push(resolve));
