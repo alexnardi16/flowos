@@ -175,3 +175,15 @@ test('background mutation pushes wait for an active full Google sync to finish b
   assert.match(store,/await waitForGoogleSyncIdle\(\)/);
   assert.match(store,/scheduleGooglePush\(updated\.id\)/);
 });
+
+test('changing a Google-linked activity type deletes the old remote resource before recreating it',()=>{
+  assert.match(storeSource,/detachGoogleResourceForKindChange:\(id:string\)=>Promise<void>/);
+  const start=storeSource.indexOf('detachGoogleResourceForKindChange:async');
+  const end=storeSource.indexOf('removeSeriesFromGoogle:async',start);
+  const detach=storeSource.slice(start,end);
+  assert.match(detach,/await deleteCommitmentAlsoFromGoogle\(item\)/);
+  assert.match(manageSource,/if\(kindChanged&&item\.externalId\)/);
+  assert.match(manageSource,/await detachGoogleResourceForKindChange\(item\.id\)/);
+  assert.match(manageSource,/externalId:kindChanged\?undefined:item\.externalId/);
+  assert.match(manageSource,/googleRecurringEventId:kindChanged\?undefined:item\.googleRecurringEventId/);
+});
