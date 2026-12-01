@@ -8,8 +8,8 @@ test('creates a task',()=>{const created=item('task-1','task','Telefonare');asse
 test('updates an event without duplication',()=>{const original=item('event-1','event','Vecchio');const updated={...original,title:'Nuovo',durationMinutes:60};const next=upsertCommitmentState([original],updated);assert.equal(next.length,1);assert.deepEqual(next[0],updated);});
 test('updates a task without duplication',()=>{const original=item('task-1','task','Vecchio');const updated={...original,title:'Nuovo',status:'waiting'};const next=upsertCommitmentState([original],updated);assert.equal(next.length,1);assert.deepEqual(next[0],updated);});
 test('Manage offers undo completion for every completed task and event',()=>{
-  assert.match(manageSource,/item\.status!=='done' \? <Button secondary label=\{t\('Completa'\)\}/);
-  assert.match(manageSource,/label=\{t\('Annulla Completamento'\)\} onPress=\{\(\) => void undoCompletion\(\)\}/);
+  assert.match(manageSource,/headerActions[\s\S]*requestComplete\(savedBaseline/);
+  assert.match(manageSource,/t\('Annulla Completamento'\)/);assert.match(manageSource,/undoCompletion\(\)/);
   assert.match(storeSource,/uncomplete:\(id:string\)=>Promise<void>/);
   const start=storeSource.indexOf('  uncomplete:async');
   const end=storeSource.indexOf('  postpone:async',start);
@@ -148,9 +148,9 @@ test('recurring completion offers occurrence or series while widget completion r
 });
 
 test('Manage can stop a local recurrence series instead of silently retaining its recurrence rule',()=>{
-  assert.match(manageSource,/if\(!kindChanged&&repeat==='none'&&\(item\.recurrenceRule\|\|item\.recurrenceSeriesId\)\)await stopRecurrenceSeries\(item\.id\)/);
+  assert.match(manageSource,/if\(!kindChanged&&repeat==='none'&&\(savedBaseline\.recurrenceRule\|\|savedBaseline\.recurrenceSeriesId\)\)await stopRecurrenceSeries\(savedBaseline\.id\)/);
   assert.match(manageSource,/recurrenceRule: repeat !== 'none' \?/);
-  assert.match(manageSource,/recurrenceSeriesId: repeat !== 'none' \? item\.recurrenceSeriesId : undefined/);
+  assert.match(manageSource,/recurrenceSeriesId: repeat !== 'none' \? savedBaseline\.recurrenceSeriesId : undefined/);
   assert.match(storeSource,/stopRecurrenceSeries:\(id:string\)=>Promise<void>/);
   const start=storeSource.indexOf('  stopRecurrenceSeries:async');
   const end=storeSource.indexOf('  postpone:async',start);
@@ -184,7 +184,7 @@ test('changing a Google-linked activity type deletes the old remote resource bef
   assert.match(conversion,/if\(previous\.externalId\)await deleteCommitmentAlsoFromGoogle\(previous\)/);
   assert.match(conversion,/upsertCommitmentState\(latest,updated\)/);
   assert.match(manageSource,/if\(kindChanged\)await convertCommitmentKind\(updated\);else await updateCommitment\(updated\)/);
-  assert.match(manageSource,/if\(kindChanged&&item\.externalId\)/);
-  assert.match(manageSource,/externalId:kindChanged\?undefined:item\.externalId/);
-  assert.match(manageSource,/googleRecurringEventId:kindChanged\?undefined:item\.googleRecurringEventId/);
+  assert.match(manageSource,/if\(kindChanged&&savedBaseline\.externalId\)/);
+  assert.match(manageSource,/externalId:kindChanged\?undefined:savedBaseline\.externalId/);
+  assert.match(manageSource,/googleRecurringEventId:kindChanged\?undefined:savedBaseline\.googleRecurringEventId/);
 });
