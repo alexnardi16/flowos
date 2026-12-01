@@ -37,7 +37,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         calendars:value.calendars.map(calendar=>[calendar.google_calendar_id,calendar.summary])
       }):'null';
       if(signature(refreshed)!==signature(status)){
-        const latest=latestWidgetCommitments??commitments;
+        const latest=latestWidgetCommitments??lastSubmittedWidgetCommitments??commitments;
         void syncTodayWidget(latest,new Date());
       }
     }).catch(error=>recordDiagnostic('widget-google-status-refresh-failed',error,'warn'));
@@ -155,6 +155,9 @@ let widgetSyncTimer: ReturnType<typeof setTimeout> | null = null;
 let widgetSyncRunning = false;
 let widgetSyncPending = false;
 let latestWidgetCommitments: Commitment[] | null = null;
+// Keep the newest submitted snapshot even while the queue is processing another one.
+// Async Google-status callbacks must never fall back to an older render's snapshot.
+let lastSubmittedWidgetCommitments: Commitment[] | null = null;
 let latestWidgetNow = new Date();
 let latestWidgetForceRefresh = false;
 let widgetSyncWaiters: Array<() => void> = [];
@@ -180,6 +183,7 @@ async function flushWidgetSyncQueue() {
 }
 
 export function syncTodayWidget(commitments: Commitment[], now: Date = new Date(), forceRefresh = false): Promise<void> {
+  lastSubmittedWidgetCommitments = commitments;
   latestWidgetCommitments = commitments;
   latestWidgetNow = now;
   latestWidgetForceRefresh = latestWidgetForceRefresh || forceRefresh;

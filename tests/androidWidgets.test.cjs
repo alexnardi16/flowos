@@ -838,3 +838,12 @@ test('Calendar widget gives persistent visual confirmation to the last pressed p
   assert.match(handler,/CALENDAR_WIDGET_LAST_NAVIGATION_KEY/);
   assert.match(handler,/props\.clickAction==='CALENDAR_PAGE_OLDER'\?'older':props\.clickAction==='CALENDAR_PAGE_NEWER'\?'newer':null/);
 });
+
+
+test('asynchronous Google-status refreshes always reuse the latest submitted widget snapshot',()=>{
+  const source=fs.readFileSync('lib/widgetSync.ts','utf8');
+  assert.match(source,/let lastSubmittedWidgetCommitments: Commitment\[\] \| null = null/);
+  assert.match(source,/const latest=latestWidgetCommitments\?\?lastSubmittedWidgetCommitments\?\?commitments/);
+  const submit=source.slice(source.indexOf('export function syncTodayWidget'),source.indexOf('async function flushWidgetSyncQueue'));
+  assert.ok(submit.indexOf('lastSubmittedWidgetCommitments = commitments')<submit.indexOf('latestWidgetCommitments = commitments'));
+});
