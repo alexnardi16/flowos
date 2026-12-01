@@ -25,6 +25,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
   const startedAt=Date.now();
   try {
     const [language,appearance]=await Promise.all([getLanguage(),getWidgetAppearance()]);
+    let activeAction:string|null=null;try{const raw=await AsyncStorage.getItem('flowos-widget-feedback-v1');const value=raw?JSON.parse(raw):null;if(value&&Date.now()-Number(value.at)<2600)activeAction=typeof value.action==='string'?value.action:null;else if(raw)await AsyncStorage.removeItem('flowos-widget-feedback-v1');}catch{}
     // Render immediately with the latest cached names. A slow status request
     // must never hold up the visual refresh of either native widget.
     const status=getCachedGoogleWorkspaceStatus();
@@ -66,7 +67,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       const todayTextColor=colorWithOpacity(appearance.today.textColor,appearance.today.textOpacity);
       const todayButtonBackgroundColor=colorWithOpacity(appearance.today.buttonBackgroundColor,appearance.today.buttonBackgroundOpacity);
       const todayButtonTextColor=colorWithOpacity(appearance.today.buttonTextColor,appearance.today.buttonTextOpacity);
-      const todaySignature=JSON.stringify({dateKey:glance.dateKey,items,language,backgroundColor:todayBackgroundColor,textColor:todayTextColor,buttonBackgroundColor:todayButtonBackgroundColor,buttonTextColor:todayButtonTextColor,transparentUnusedSpace:appearance.todayTransparentUnusedSpace,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor});
+      const todaySignature=JSON.stringify({dateKey:glance.dateKey,items,language,backgroundColor:todayBackgroundColor,textColor:todayTextColor,buttonBackgroundColor:todayButtonBackgroundColor,buttonTextColor:todayButtonTextColor,transparentUnusedSpace:appearance.todayTransparentUnusedSpace,activeAction,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor});
       if(forceRefresh||todaySignature!==lastTodayWidgetSignature){
         await requestWidgetUpdate({widgetName:'TodayAndroidWidget',renderWidget:()=>React.createElement(TodayWidget,{items,language,backgroundColor:todayBackgroundColor,textColor:todayTextColor,buttonBackgroundColor:todayButtonBackgroundColor,buttonTextColor:todayButtonTextColor,transparentUnusedSpace:appearance.todayTransparentUnusedSpace,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor})});
         lastTodayWidgetSignature=todaySignature;
@@ -129,7 +130,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         backgroundColor:calendarBackgroundColor,
         textColor:calendarTextColor,
         buttonBackgroundColor:calendarButtonBackgroundColor,
-        buttonTextColor:calendarButtonTextColor,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor,todaySurfaceColor:widgetTodaySurfaceColor
+        buttonTextColor:calendarButtonTextColor,activeAction,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor,todaySurfaceColor:widgetTodaySurfaceColor
       });
       if(forceRefresh||calendarRenderSignature!==lastCalendarRenderedSignature){
         await requestWidgetUpdate({widgetName:'CalendarAndroidWidget',renderWidget:()=>React.createElement(CalendarWidget,{

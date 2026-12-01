@@ -85,16 +85,7 @@ test('Today widget list rows never use flex for their outer height',()=>{
   assert.match(source,/height:itemHeight\(item,density\)/);
 });
 
-test('Android widget controls open the real Add and Voice flows in FlowOS',()=>{
-  const today=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');
-  const calendar=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
-  const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
-  assert.match(today,/clickAction="OPEN_URI" clickActionData=\{\{ uri:'flowos:\/\/capture' \}\}/);
-  assert.match(today,/clickAction="OPEN_URI" clickActionData=\{\{ uri:'flowos:\/\/capture\?voice=1' \}\}/);
-  assert.match(calendar,/clickAction="OPEN_URI" clickActionData=\{\{ uri:'flowos:\/\/capture' \}\}/);
-  assert.match(calendar,/clickAction="OPEN_URI" clickActionData=\{\{ uri:'flowos:\/\/capture\?voice=1' \}\}/);
-  assert.doesNotMatch(handler,/QUICK_ADD|VOICE_COMMAND/);
-});
+test('Android widget controls open the real Add and Voice flows with handled feedback actions',()=>{const today=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const calendar=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');const handler=fs.readFileSync('widget-task-handler.tsx','utf8');assert.match(today,/clickAction="OPEN_CAPTURE"/);assert.match(today,/clickAction="OPEN_VOICE"/);assert.match(calendar,/clickAction="OPEN_CAPTURE"/);assert.match(calendar,/clickAction="OPEN_VOICE"/);assert.match(handler,/Linking\.openURL\('flowos:\/\/capture\?voice=1'\)/);assert.match(handler,/Linking\.openURL\('flowos:\/\/capture'\)/);});
 
 test('Widget refresh performs Google sync and refreshes both widgets immediately',()=>{
   const source=fs.readFileSync('widget-task-handler.tsx','utf8');
@@ -825,19 +816,7 @@ test('List opens directly on Today and only adds older date groups when the user
   assert.match(source,/userHasScrolledList\.current=false;\n    pendingTodayScroll\.current=true/);
 });
 
-test('Calendar widget gives persistent visual confirmation to the last pressed previous/next weeks button',()=>{
-  const widget=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
-  const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
-  assert.match(widget,/activeNavigation\?:'older'\|'newer'\|null/);
-  assert.match(widget,/activeNavigation==='older'\?buttonTextColor/);
-  assert.match(widget,/activeNavigation==='newer'\?buttonTextColor/);
-  assert.match(widget,/hasOlderWeeks \|\| activeNavigation==='older'/);
-  assert.match(widget,/hasNewerWeeks \|\| activeNavigation==='newer'/);
-  assert.match(widget,/borderWidth:activeNavigation==='older'\?2:0/);
-  assert.match(widget,/borderWidth:activeNavigation==='newer'\?2:0/);
-  assert.match(handler,/CALENDAR_WIDGET_LAST_NAVIGATION_KEY/);
-  assert.match(handler,/props\.clickAction==='CALENDAR_PAGE_OLDER'\?'older':props\.clickAction==='CALENDAR_PAGE_NEWER'\?'newer':null/);
-});
+test('All Android widget buttons show short-lived visual feedback after a click',()=>{const today=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const calendar=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');const handler=fs.readFileSync('widget-task-handler.tsx','utf8');assert.match(today,/activeAction==='sync'/);assert.match(today,/activeAction==='voice'/);assert.match(today,/activeAction==='add'/);assert.match(today,/activeAction===`postpone:\$\{item\.id\}`/);assert.match(today,/activeAction===`complete:\$\{item\.id\}`/);assert.match(calendar,/activeAction==='today'/);assert.match(calendar,/olderActive/);assert.match(calendar,/newerActive/);assert.match(handler,/WIDGET_FEEDBACK_KEY/);assert.match(handler,/scheduleWidgetFeedbackReset/);assert.match(handler,/1800/);});
 
 
 test('asynchronous Google-status refreshes always reuse the latest submitted widget snapshot',()=>{
