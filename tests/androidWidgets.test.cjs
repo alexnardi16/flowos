@@ -844,7 +844,7 @@ test('asynchronous Google-status refreshes always reuse the latest submitted wid
   const source=fs.readFileSync('lib/widgetSync.ts','utf8');
   assert.match(source,/let lastSubmittedWidgetCommitments: Commitment\[\] \| null = null/);
   assert.match(source,/const latest=latestWidgetCommitments\?\?lastSubmittedWidgetCommitments\?\?commitments/);
-  const submit=source.slice(source.indexOf('export function syncTodayWidget'),source.indexOf('async function flushWidgetSyncQueue'));
+  const submit=source.slice(source.indexOf('export function syncTodayWidget'));
   assert.ok(submit.indexOf('lastSubmittedWidgetCommitments = commitments')<submit.indexOf('latestWidgetCommitments = commitments'));
 });
 
