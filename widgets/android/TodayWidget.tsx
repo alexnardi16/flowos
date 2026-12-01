@@ -3,7 +3,7 @@ import { widgetStrings, type Language } from '../../lib/i18n';
 import { FlexWidget, ImageWidget, ListWidget, TextWidget } from 'react-native-android-widget';
 
 export type AndroidWidgetItem = { id: string; title: string; time: string; duration?: string; kind: string; priority?: number; sourceColor?: string };
-export type AndroidTodayWidgetProps = { items: AndroidWidgetItem[]; language?: Language; backgroundColor?: string; textColor?: string; buttonBackgroundColor?: string; buttonTextColor?: string; transparentUnusedSpace?: boolean; density?: 'comfortable'|'balanced'|'compact'; borderColor?:string; surfaceColor?:string };
+export type AndroidTodayWidgetProps = { items: AndroidWidgetItem[]; language?: Language; backgroundColor?: string; textColor?: string; buttonBackgroundColor?: string; buttonTextColor?: string; transparentUnusedSpace?: boolean; density?: 'comfortable'|'balanced'|'compact'; borderColor?:string; surfaceColor?:string; activeAction?:string|null };
 const BG = '#F1F4FF'; const INK = '#172033'; const PRIMARY = '#6658D3'; const BORDER = '#C8CEDA';
 const uri=(action:string,id:string)=>`flowos://today?widgetAction=${action}&id=${encodeURIComponent(id)}`;
 import { wrapTodayWidgetTitle } from '../../lib/todayWidgetLayout';
