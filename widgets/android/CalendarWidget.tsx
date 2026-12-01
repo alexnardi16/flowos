@@ -84,8 +84,8 @@ function weekHeight(week: AndroidCalendarWeek,density:'comfortable'|'balanced'|'
 
 export function CalendarWidget({ weeks, hasOlderWeeks=false, hasNewerWeeks=false, isLoading=false, loadingProgress=0, language='it', backgroundColor=BG, textColor=INK, buttonBackgroundColor=PRIMARY, buttonTextColor='#FFFFFF', density='balanced', borderColor=BORDER, surfaceColor='#FFFFFF', todaySurfaceColor='#E8ECFF', activeNavigation=null,activeAction=null }: AndroidCalendarWidgetProps) {
   const labels=widgetStrings(language);
-  const olderActive=activeAction==='older'||olderActive;
-  const newerActive=activeAction==='newer'||newerActive;
+  const olderActive=activeAction==='older'||activeNavigation==='older';
+  const newerActive=activeAction==='newer'||activeNavigation==='newer';
   return (
     <FlexWidget
       style={{ width: 'match_parent', height: 'match_parent', padding: 8, backgroundColor:backgroundColor as any, borderRadius: 20, flexDirection: 'column' }}
@@ -113,7 +113,7 @@ export function CalendarWidget({ weeks, hasOlderWeeks=false, hasNewerWeeks=false
 
       <ListWidget style={{ width: 'match_parent', height: 'match_parent', backgroundColor: backgroundColor as any }}>
         {isLoading ? <FlexWidget style={{ width: 'match_parent', height: 16, flexDirection: 'row', alignItems: 'center', marginVertical: 2 }}><FlexWidget style={{ flex: 1, height: 5, backgroundColor: '#D9DFF8', borderRadius: 3, flexDirection: 'row' }}><FlexWidget style={{ flex: Math.max(1, loadingProgress), height: 5, backgroundColor: PRIMARY, borderRadius: 3 }} /><FlexWidget style={{ flex: Math.max(1, 100 - loadingProgress), height: 5 }} /></FlexWidget><TextWidget text={`${Math.round(loadingProgress)}%`} style={{ width: 32, marginLeft: 6, fontSize: 9, fontWeight: 'bold', color: PRIMARY }} /></FlexWidget> : null}
-        {hasOlderWeeks || olderActive ? <FlexWidget clickAction="CALENDAR_PAGE_OLDER" style={{ width:'match_parent', height:28, flexDirection:'row', alignItems:'center', justifyContent:'center', backgroundColor:activeNavigation==='older'?buttonTextColor as any:buttonBackgroundColor as any, borderColor:activeNavigation==='older'?buttonBackgroundColor as any:'transparent', borderWidth:activeNavigation==='older'?2:0, borderRadius:8, marginVertical:2 }}><TextWidget text={`← ${labels.olderWeeks}`} style={{ fontSize:10, fontWeight:'bold', color:activeNavigation==='older'?buttonBackgroundColor as any:buttonTextColor as any }} /></FlexWidget> : null}
+        {hasOlderWeeks || olderActive ? <FlexWidget clickAction="CALENDAR_PAGE_OLDER" style={{ width:'match_parent', height:28, flexDirection:'row', alignItems:'center', justifyContent:'center', backgroundColor:olderActive?buttonTextColor as any:buttonBackgroundColor as any, borderColor:olderActive?buttonBackgroundColor as any:'transparent', borderWidth:activeNavigation==='older'?2:0, borderRadius:8, marginVertical:2 }}><TextWidget text={`← ${labels.olderWeeks}`} style={{ fontSize:10, fontWeight:'bold', color:olderActive?buttonBackgroundColor as any:buttonTextColor as any }} /></FlexWidget> : null}
         {weeks.map(week => {
           const height = weekHeight(week,density); const weekContainerHeight = height + (week.title ? 14 : 0) + 4 + WEEK_BOTTOM_PADDING;
           return (
@@ -160,7 +160,7 @@ export function CalendarWidget({ weeks, hasOlderWeeks=false, hasNewerWeeks=false
             </FlexWidget>
           );
         })}
-        {hasNewerWeeks || newerActive ? <FlexWidget clickAction="CALENDAR_PAGE_NEWER" style={{ width:'match_parent', height:28, flexDirection:'row', alignItems:'center', justifyContent:'center', backgroundColor:activeNavigation==='newer'?buttonTextColor as any:buttonBackgroundColor as any, borderColor:activeNavigation==='newer'?buttonBackgroundColor as any:'transparent', borderWidth:activeNavigation==='newer'?2:0, borderRadius:8, marginVertical:2 }}><TextWidget text={`${labels.newerWeeks} →`} style={{ fontSize:10, fontWeight:'bold', color:activeNavigation==='newer'?buttonBackgroundColor as any:buttonTextColor as any }} /></FlexWidget> : null}
+        {hasNewerWeeks || newerActive ? <FlexWidget clickAction="CALENDAR_PAGE_NEWER" style={{ width:'match_parent', height:28, flexDirection:'row', alignItems:'center', justifyContent:'center', backgroundColor:newerActive?buttonTextColor as any:buttonBackgroundColor as any, borderColor:newerActive?buttonBackgroundColor as any:'transparent', borderWidth:activeNavigation==='newer'?2:0, borderRadius:8, marginVertical:2 }}><TextWidget text={`${labels.newerWeeks} →`} style={{ fontSize:10, fontWeight:'bold', color:newerActive?buttonBackgroundColor as any:buttonTextColor as any }} /></FlexWidget> : null}
         <FlexWidget style={{ width: 'match_parent', height: 12 }} />
       </ListWidget>
     </FlexWidget>

@@ -69,7 +69,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       const todayButtonTextColor=colorWithOpacity(appearance.today.buttonTextColor,appearance.today.buttonTextOpacity);
       const todaySignature=JSON.stringify({dateKey:glance.dateKey,items,language,backgroundColor:todayBackgroundColor,textColor:todayTextColor,buttonBackgroundColor:todayButtonBackgroundColor,buttonTextColor:todayButtonTextColor,transparentUnusedSpace:appearance.todayTransparentUnusedSpace,activeAction,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor});
       if(forceRefresh||todaySignature!==lastTodayWidgetSignature){
-        await requestWidgetUpdate({widgetName:'TodayAndroidWidget',renderWidget:()=>React.createElement(TodayWidget,{items,language,backgroundColor:todayBackgroundColor,textColor:todayTextColor,buttonBackgroundColor:todayButtonBackgroundColor,buttonTextColor:todayButtonTextColor,transparentUnusedSpace:appearance.todayTransparentUnusedSpace,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor})});
+        await requestWidgetUpdate({widgetName:'TodayAndroidWidget',renderWidget:()=>React.createElement(TodayWidget,{items,language,backgroundColor:todayBackgroundColor,textColor:todayTextColor,buttonBackgroundColor:todayButtonBackgroundColor,buttonTextColor:todayButtonTextColor,transparentUnusedSpace:appearance.todayTransparentUnusedSpace,activeAction,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor})});
         lastTodayWidgetSignature=todaySignature;
       }else{
         recordDiagnostic('today-widget-render-skipped-unchanged',{dateKey:glance.dateKey,count:items.length});
@@ -136,7 +136,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         await requestWidgetUpdate({widgetName:'CalendarAndroidWidget',renderWidget:()=>React.createElement(CalendarWidget,{
           weeks:page.weeks,hasOlderWeeks:page.hasOlderWeeks,hasNewerWeeks:page.hasNewerWeeks,language,
           backgroundColor:calendarBackgroundColor,textColor:calendarTextColor,
-          buttonBackgroundColor:calendarButtonBackgroundColor,buttonTextColor:calendarButtonTextColor,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor,todaySurfaceColor:widgetTodaySurfaceColor
+          buttonBackgroundColor:calendarButtonBackgroundColor,buttonTextColor:calendarButtonTextColor,activeAction,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor,todaySurfaceColor:widgetTodaySurfaceColor
         })});
         lastCalendarRenderedSignature=calendarRenderSignature;
       }else{
