@@ -847,3 +847,15 @@ test('asynchronous Google-status refreshes always reuse the latest submitted wid
   const submit=source.slice(source.indexOf('export function syncTodayWidget'),source.indexOf('async function flushWidgetSyncQueue'));
   assert.ok(submit.indexOf('lastSubmittedWidgetCommitments = commitments')<submit.indexOf('latestWidgetCommitments = commitments'));
 });
+
+
+test('Today widget refresh is centralized for every commitment-store mutation',()=>{
+  const store=fs.readFileSync('lib/store.ts','utf8');
+  assert.match(store,/useFlowStore\.subscribe\(\(state,previous\)=>\{/);
+  assert.match(store,/if\(state\.commitments!==previous\.commitments\)refreshWidget\(state\.commitments\)/);
+  const declaration=store.indexOf('function refreshWidget(');
+  const subscription=store.indexOf('useFlowStore.subscribe(');
+  assert.ok(declaration>=0&&subscription>declaration);
+  const actions=store.slice(0,subscription);
+  assert.doesNotMatch(actions,/refreshWidget\(/,'individual actions must not manage widget refresh separately');
+});
