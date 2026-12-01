@@ -212,10 +212,10 @@ test('Quick create menu supports task, event, voice and contextual date routing'
   assert.match(capture, /params\.date/);
 });
 
-test('Quick create keeps advanced fields collapsed and provides a progressive hint', () => {
+test('Quick create keeps advanced fields collapsed without onboarding hints', () => {
   const capture = read('app/(tabs)/capture.tsx');
   assert.match(capture, /showAdvancedOptions/);
-  assert.match(capture, /Opzioni avanzate/);
+  assert.match(capture, /Mostra opzioni avanzate/);
   assert.doesNotMatch(capture, /ProgressiveHint/);
 });
 
@@ -494,7 +494,7 @@ test('Manage and quick-create use lightweight native transitions', () => {
 test('Manage unsaved-change guard includes duration and recurrence edits', () => {
   const source = read('components/ManageSheet.tsx');
   assert.match(source, /hasUnsavedChanges/);
-  assert.match(source, /Number\(days\)!==Math\.floor\(item\.durationMinutes\/1440\)/);
+  assert.match(source, /Number\(days\)!==Math\.floor\(savedBaseline\.durationMinutes\/1440\)/);
   assert.match(source, /currentReminderMinutes!==initialReminderMinutes/);
   assert.match(source, /requestClose\(\)/);
 });
