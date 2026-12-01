@@ -134,7 +134,7 @@ test('Android Calendar widget renders bounded pages without truncating the full 
   assert.match(source,/isLoading=false, loadingProgress=0/);
   assert.match(source,/Math\.round\(loadingProgress\)/);
   assert.match(source,/labels\.today/);
-  assert.match(source,/width: 30, height: 26, paddingHorizontal: 0, marginRight: 4, borderRadius: 13, backgroundColor:activeAction==='today'?buttonTextColor as any:buttonBackgroundColor as any/);
+  assert.match(source,/width: 30, height: 26, paddingHorizontal: 0, marginRight: 4, borderRadius: 13, backgroundColor:activeAction==='today'\?buttonTextColor as any:buttonBackgroundColor as any/);
   assert.match(source,/flex: Math\.max\(1, loadingProgress\)/);
   assert.match(fs.readFileSync('lib/calendarWidgetPaging.ts','utf8'),/CALENDAR_WIDGET_PAGE_SIZE = 8/);
   assert.match(fs.readFileSync('lib/calendarWidgetPaging.ts','utf8'),/CALENDAR_WIDGET_PAGE_OVERLAP = 0/);

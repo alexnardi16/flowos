@@ -1,5 +1,5 @@
 import { FeedbackPressable as Pressable } from '@/components/FeedbackPressable';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
@@ -73,6 +73,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   }, [item.googleCalendarId, item.googleTaskListId]);
 
   const [savedBaseline,setSavedBaseline] = useState(item);
+  const saveScrollRef=useRef<ScrollView>(null);
   const [saveMessage,setSaveMessage] = useState('');
   const dateField = savedBaseline.scheduledAt ? 'scheduledAt' : 'dueAt';
   const parsedTitle = parseActivityTitle(savedBaseline.title);
@@ -186,6 +187,8 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
         for(const occurrence of occurrences.slice(1))if(!existingDates.has(occurrence.dueAt??occurrence.scheduledAt))await addCommitment(occurrence);
       }
       setSavedBaseline(updated);
+      setSaveMessage(t('Modifiche salvate. Sincronizzazione Google in sospeso.'));
+      requestAnimationFrame(()=>saveScrollRef.current?.scrollTo({y:0,animated:true}));
       try { await syncItemToGoogleNow(updated.id); setSaveMessage(t('Modifiche salvate e sincronizzate con Google.')); }
       catch { setSaveMessage(t('Modifiche salvate. Sincronizzazione Google in sospeso.')); }
     } catch (error) {
@@ -314,7 +317,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   }, [kind, calendars, taskLists, calendarId, taskListId, ownEmail, language]);
 
   return <Modal visible animationType="slide" onRequestClose={()=>{void requestClose();}}>
-    <View style={styles.modalRoot}><ScrollView showsVerticalScrollIndicator persistentScrollbar keyboardShouldPersistTaps="handled" contentContainerStyle={styles.wrap}>
+    <View style={styles.modalRoot}><ScrollView ref={saveScrollRef} showsVerticalScrollIndicator persistentScrollbar keyboardShouldPersistTaps="handled" contentContainerStyle={styles.wrap}>
       <View style={styles.manageHeader}><Text style={[styles.title,{fontSize:textScale.screenTitle,lineHeight:Math.round(textScale.screenTitle*1.25)}]}>{t('Gestisci')}</Text><View style={styles.headerActions}>{item.status!=='done' ? <Pressable disabled={busy} onPress={() => requestComplete(savedBaseline,(id,scope)=>complete(id,scope).then(()=>onClose()))} style={styles.postponeButton}><Text style={styles.postponeButtonText}>{t('Completa')}</Text></Pressable> : <Pressable disabled={busy} onPress={() => void undoCompletion()} style={styles.postponeButton}><Text style={styles.postponeButtonText}>{t('Annulla Completamento')}</Text></Pressable>}{item.status!=='done' ? <Pressable disabled={busy} onPress={() => void postponeOneDay()} style={styles.postponeButton}><Text style={styles.postponeButtonText}>{t('Rimanda di 1 giorno')}</Text></Pressable> : null}</View></View>{saveMessage?<Card><Text style={styles.saveMessage}>{saveMessage}</Text></Card>:null}
       <SectionTitle title={t('1. Tipo')} subtitle={t('Evento per un appuntamento fisso; task per un’attività.')}/>
       <View style={styles.kindRow}>{(['task','event'] as const).map((value) => <Pressable key={value} onPress={() => { if (value !== kind) setKind(value); }} style={[styles.kindCard, kind === value && styles.kindCardActive]}><Text style={[styles.kindTitle, kind === value && styles.kindTitleActive]}>{value === 'event' ? t('Evento') : t('Task')}</Text><Text style={[styles.kindHelp, kind === value && styles.kindTitleActive]}>{value === 'event' ? t('Occupa uno spazio nel calendario') : t('Richiede un’azione')}</Text></Pressable>)}</View>
