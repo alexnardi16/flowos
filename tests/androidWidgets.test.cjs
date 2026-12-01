@@ -856,6 +856,6 @@ test('Today widget refresh is centralized for every commitment-store mutation',(
   const declaration=store.indexOf('function refreshWidget(');
   const subscription=store.indexOf('useFlowStore.subscribe(');
   assert.ok(declaration>=0&&subscription>declaration);
-  const actions=store.slice(0,subscription);
+  const actions=store.slice(store.indexOf('export const useFlowStore'),subscription);
   assert.doesNotMatch(actions,/refreshWidget\(/,'individual actions must not manage widget refresh separately');
 });

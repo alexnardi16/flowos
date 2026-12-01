@@ -55,7 +55,6 @@ export const useFlowStore=create<State>()(persist((set,get)=>{
       const remote=await loadCommitments();
       const merged=mergeRemoteCommitments(remote,get().commitments,pendingIds);
       set({commitments:merged});
-      
       refreshNotifications(merged);
       return true;
     }catch(error){
@@ -63,7 +62,6 @@ export const useFlowStore=create<State>()(persist((set,get)=>{
       if(protectedId)pendingIds.add(protectedId);
       const preserved=mergeRemoteCommitments([],get().commitments,pendingIds);
       set({commitments:preserved});
-      
       refreshNotifications(preserved);
       void logNotificationEvent('auto-push-failed',error,'warn');
       return false;
@@ -162,7 +160,6 @@ export const useFlowStore=create<State>()(persist((set,get)=>{
         ?reorderTaskPriorities(base,normalized.id,normalized.priority)
         :base;
       set({commitments:next});
-      
       refreshNotifications(next);
       const toSave=next.filter(changed=>{
         const before=current.find(item=>item.id===changed.id);
@@ -186,7 +183,6 @@ export const useFlowStore=create<State>()(persist((set,get)=>{
       if(!result.changed.length)return;
       const normalized=normalizeTaskPriorities(result.commitments);
       set({commitments:normalized});
-      
       refreshNotifications(normalized);
       const changedIds=new Set(result.changed.map(item=>item.id));
       const toSave=normalized.filter(item=>{
