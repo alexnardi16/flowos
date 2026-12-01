@@ -72,8 +72,10 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
     }).catch(() => undefined);
   }, [item.googleCalendarId, item.googleTaskListId]);
 
-  const dateField = item.scheduledAt ? 'scheduledAt' : 'dueAt';
-  const parsedTitle = parseActivityTitle(item.title);
+  const [savedBaseline,setSavedBaseline] = useState(item);
+  const [saveMessage,setSaveMessage] = useState('');
+  const dateField = savedBaseline.scheduledAt ? 'scheduledAt' : 'dueAt';
+  const parsedTitle = parseActivityTitle(savedBaseline.title);
   const [title, setTitle] = useState(parsedTitle.title);
   const [markers, setMarkers] = useState<ActivityMarkers>(parsedTitle.markers);
   const [kind, setKind] = useState<CommitmentKind>(item.kind);
@@ -83,7 +85,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   
   const [repeat, setRepeat] = useState<RepeatOption>(item.recurrenceRule?.frequency ?? 'none');
   const [repeatUntil, setRepeatUntil] = useState(item.recurrenceRule?.until ? toDateInput(item.recurrenceRule.until, false) : item.recurrenceSeriesEndAt ? toDateInput(item.recurrenceSeriesEndAt, false) : '');
-  const [showDetails, setShowDetails] = useState(Boolean(item.description || item.notes || item.location || item.link));
+  const [showDetails, setShowDetails] = useState(Boolean(item.notes || item.location || item.link));
   const [showAdvancedOptions,setShowAdvancedOptions] = useState(false);
   const [days, setDays] = useState(String(Math.floor(item.durationMinutes / 1440)));
   const [hours, setHours] = useState(String(Math.floor((item.durationMinutes % 1440) / 60)));
@@ -96,7 +98,6 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   const [location, setLocation] = useState(item.location ?? '');
   const [notes, setNotes] = useState(item.notes ?? '');
   const [link, setLink] = useState(item.link ?? '');
-  const [description, setDescription] = useState(item.description ?? '');
   const [reminders, setReminders] = useState<ReminderOffset[]>(() => {
     const configured = item.reminders ?? [];
     if (configured.some((reminder) => reminder.minutesBefore === 0)) return configured;
@@ -113,9 +114,9 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   const [aiBusy, setAiBusy] = useState(false);
   const [aiProposal, setAiProposal] = useState('');
   const [aiSourceLabel, setAiSourceLabel] = useState('');
-  const initialReminderMinutes=[...(item.reminders??[]).map(reminder=>reminder.minutesBefore),...((item.reminders??[]).some(reminder=>reminder.minutesBefore===0)?[]:[0])].sort((a,b)=>a-b).join(',');
+  const initialReminderMinutes=[...(savedBaseline.reminders??[]).map(reminder=>reminder.minutesBefore),...((savedBaseline.reminders??[]).some(reminder=>reminder.minutesBefore===0)?[]:[0])].sort((a,b)=>a-b).join(',');
   const currentReminderMinutes=reminders.map(reminder=>reminder.minutesBefore).sort((a,b)=>a-b).join(',');
-  const hasUnsavedChanges=title!==parsedTitle.title||JSON.stringify(markers)!==JSON.stringify(parsedTitle.markers)||kind!==item.kind||allDay!==Boolean(item.allDay)||dateStr!==toDateInput(item[dateField],item.allDay)||timeStr!==toTimeInput(item[dateField],item.allDay)||repeat!==(item.recurrenceRule?.frequency??'none')||repeatUntil!==(item.recurrenceRule?.until?toDateInput(item.recurrenceRule.until,false):item.recurrenceSeriesEndAt?toDateInput(item.recurrenceSeriesEndAt,false):'')||Number(days)!==Math.floor(item.durationMinutes/1440)||Number(hours)!==Math.floor((item.durationMinutes%1440)/60)||Number(minutes)!==item.durationMinutes%60||priority!==String(item.priority??'')||location!==(item.location??'')||notes!==(item.notes??'')||link!==(item.link??'')||description!==(item.description??'')||(Boolean(item.googleCalendarId)&&calendarId!==item.googleCalendarId)||(Boolean(item.googleTaskListId)&&taskListId!==item.googleTaskListId)||currentReminderMinutes!==initialReminderMinutes;
+  const hasUnsavedChanges=title!==parsedTitle.title||JSON.stringify(markers)!==JSON.stringify(parsedTitle.markers)||kind!==savedBaseline.kind||allDay!==Boolean(savedBaseline.allDay)||dateStr!==toDateInput(item[dateField],savedBaseline.allDay)||timeStr!==toTimeInput(item[dateField],savedBaseline.allDay)||repeat!==(savedBaseline.recurrenceRule?.frequency??'none')||repeatUntil!==(savedBaseline.recurrenceRule?.until?toDateInput(savedBaseline.recurrenceRule.until,false):savedBaseline.recurrenceSeriesEndAt?toDateInput(savedBaseline.recurrenceSeriesEndAt,false):'')||Number(days)!==Math.floor(savedBaseline.durationMinutes/1440)||Number(hours)!==Math.floor((savedBaseline.durationMinutes%1440)/60)||Number(minutes)!==savedBaseline.durationMinutes%60||priority!==String(savedBaseline.priority??'')||location!==(savedBaseline.location??'')||notes!==(savedBaseline.notes??'')||link!==(savedBaseline.link??'')||(Boolean(savedBaseline.googleCalendarId)&&calendarId!==savedBaseline.googleCalendarId)||(Boolean(savedBaseline.googleTaskListId)&&taskListId!==savedBaseline.googleTaskListId)||currentReminderMinutes!==initialReminderMinutes;
   async function requestClose(){if(hasUnsavedChanges){const message=language==='fr'?'Les modifications non enregistrées seront perdues. Voulez-vous quitter ?':language==='en'?'Unsaved changes will be lost. Do you want to leave?':language==='es'?'Se perderán los cambios no guardados. ¿Quieres salir?':'Le modifiche non salvate andranno perse. Vuoi uscire?';const title=language==='fr'?'Modifications non enregistrées':language==='en'?'Unsaved changes':language==='es'?'Cambios sin guardar':'Modifiche non salvate';const leave=language==='fr'?'Quitter':language==='en'?'Leave':language==='es'?'Salir':'Esci';const confirmed=await showConfirm(title,message,leave);if(!confirmed)return;}onClose();}
 
   function addReminder(minutesBefore: number) {
@@ -139,19 +140,19 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   async function save() {
     setBusy(true);
     try {
-      const kindChanged=kind!==item.kind;
-      if(kindChanged&&item.externalId){
+      const kindChanged=kind!==savedBaseline.kind;
+      if(kindChanged&&savedBaseline.externalId){
         const confirmed=await showConfirm(t('Cambio del tipo di attività'),t('Per cambiare il tipo, FlowOS eliminerà la vecchia risorsa Google e creerà una nuova risorsa nel servizio corrispondente. L’attività resterà in FlowOS.'),t('Continua'));
         if(!confirmed)return;
       }
       const when = combine(dateStr, timeStr, allDay);
       const durationMinutes = Math.max(1, (Number(days) || 0) * 1440 + (Number(hours) || 0) * 60 + (Number(minutes) || 0));
-      if((repeat!=='none'||(!kindChanged&&item.googleRecurringEventId))&&(!repeatUntil||!Number.isFinite(new Date(`${repeatUntil}T23:59:59.999`).getTime())||new Date(`${repeatUntil}T23:59:59.999`).getTime()<new Date(when??'').getTime())){showAlert(t('Gestisci'),t('Indica una data di fine della serie uguale o successiva alla data di inizio.'));return;}
+      if((repeat!=='none'||(!kindChanged&&savedBaseline.googleRecurringEventId))&&(!repeatUntil||!Number.isFinite(new Date(`${repeatUntil}T23:59:59.999`).getTime())||new Date(`${repeatUntil}T23:59:59.999`).getTime()<new Date(when??'').getTime())){showAlert(t('Gestisci'),t('Indica una data di fine della serie uguale o successiva alla data di inizio.'));return;}
       const updated: Commitment = {
-        ...item,
+        ...savedBaseline,
         title: formatActivityTitle(title.trim() || parsedTitle.title, markers),
         kind,
-        status:kindChanged&&item.status!=='done'?(kind==='event'?'scheduled':'active'):item.status,
+        status:kindChanged&&savedBaseline.status!=='done'?(kind==='event'?'scheduled':'active'):savedBaseline.status,
         fixed:kind==='event',
         priority: kind === 'task' && priority.trim() ? Math.max(1, Number(priority)) : undefined,
         allDay,
@@ -159,25 +160,24 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
         location: location.trim() || undefined,
         notes: notes.trim() || undefined,
         link: link.trim() || undefined,
-        description: description.trim() || undefined,
         reminders: reminders.length ? reminders : undefined,
-        recurrenceRule: repeat !== 'none' ? { frequency: repeat, interval: item.recurrenceRule?.frequency === repeat ? item.recurrenceRule.interval ?? 1 : 1, until: new Date(`${repeatUntil}T23:59:59.999`).toISOString() } : undefined,
-        recurrenceSeriesId: repeat !== 'none' ? item.recurrenceSeriesId : undefined,
-        recurrenceSeriesEndAt: (repeat !== 'none' || (!kindChanged&&item.googleRecurringEventId)) ? new Date(`${repeatUntil}T23:59:59.999`).toISOString() : undefined,
+        recurrenceRule: repeat !== 'none' ? { frequency: repeat, interval: savedBaseline.recurrenceRule?.frequency === repeat ? savedBaseline.recurrenceRule.interval ?? 1 : 1, until: new Date(`${repeatUntil}T23:59:59.999`).toISOString() } : undefined,
+        recurrenceSeriesId: repeat !== 'none' ? savedBaseline.recurrenceSeriesId : undefined,
+        recurrenceSeriesEndAt: (repeat !== 'none' || (!kindChanged&&savedBaseline.googleRecurringEventId)) ? new Date(`${repeatUntil}T23:59:59.999`).toISOString() : undefined,
         googleCalendarId: kind === 'event' ? calendarId : undefined,
         googleTaskListId: kind === 'task' ? taskListId : undefined,
-        externalId:kindChanged?undefined:item.externalId,
-        externalEtag:kindChanged?undefined:item.externalEtag,
-        externalUpdatedAt:kindChanged?undefined:item.externalUpdatedAt,
-        syncStatus:kindChanged?'pending':item.syncStatus,
-        syncError:kindChanged?undefined:item.syncError,
-        resolutionPending:kindChanged?false:item.resolutionPending,
-        googleRecurringEventId:kindChanged?undefined:item.googleRecurringEventId,
-        googleEventType:kindChanged?undefined:item.googleEventType,
+        externalId:kindChanged?undefined:savedBaseline.externalId,
+        externalEtag:kindChanged?undefined:savedBaseline.externalEtag,
+        externalUpdatedAt:kindChanged?undefined:savedBaseline.externalUpdatedAt,
+        syncStatus:kindChanged?'pending':savedBaseline.syncStatus,
+        syncError:kindChanged?undefined:savedBaseline.syncError,
+        resolutionPending:kindChanged?false:savedBaseline.resolutionPending,
+        googleRecurringEventId:kindChanged?undefined:savedBaseline.googleRecurringEventId,
+        googleEventType:kindChanged?undefined:savedBaseline.googleEventType,
         scheduledAt: kind === 'event' ? when : undefined,
         dueAt: kind !== 'event' ? when : undefined,
       };
-      if(!kindChanged&&repeat==='none'&&(item.recurrenceRule||item.recurrenceSeriesId))await stopRecurrenceSeries(item.id);
+      if(!kindChanged&&repeat==='none'&&(savedBaseline.recurrenceRule||savedBaseline.recurrenceSeriesId))await stopRecurrenceSeries(savedBaseline.id);
       if(kindChanged)await convertCommitmentKind(updated);else await updateCommitment(updated);
       if(kind==='task'&&updated.recurrenceRule){
         const occurrences=buildRecurrenceOccurrences(updated,createUuid);
@@ -185,7 +185,9 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
         const existingDates=new Set(commitments.filter(candidate=>(candidate.recurrenceSeriesId??(candidate.recurrenceRule?candidate.id:undefined))===seriesId).map(candidate=>candidate.dueAt??candidate.scheduledAt));
         for(const occurrence of occurrences.slice(1))if(!existingDates.has(occurrence.dueAt??occurrence.scheduledAt))await addCommitment(occurrence);
       }
-      onClose();
+      setSavedBaseline(updated);
+      try { await syncItemToGoogleNow(updated.id); setSaveMessage(t('Modifiche salvate e sincronizzate con Google.')); }
+      catch { setSaveMessage(t('Modifiche salvate. Sincronizzazione Google in sospeso.')); }
     } catch (error) {
       showAlert(t('Gestisci'), error instanceof Error ? error.message : t('Salvataggio non riuscito.'));
     } finally {
@@ -284,7 +286,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
       }
       const when = combine(dateStr, timeStr, allDay);
       const prompt = buildCommitmentProposalPrompt({
-        item: { ...item, title: title.trim() || item.title, kind, scheduledAt: kind === 'event' ? when : item.scheduledAt, dueAt: kind === 'task' ? when : item.dueAt, location: location.trim() || undefined, notes: notes.trim() || undefined, description: description.trim() || undefined, link: link.trim() || undefined },
+        item: { ...item, title: title.trim() || item.title, kind, scheduledAt: kind === 'event' ? when : item.scheduledAt, dueAt: kind === 'task' ? when : item.dueAt, location: location.trim() || undefined, notes: notes.trim() || undefined,  link: link.trim() || undefined },
         language,
         gmailConversation,
       });
@@ -313,7 +315,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
 
   return <Modal visible animationType="slide" onRequestClose={()=>{void requestClose();}}>
     <View style={styles.modalRoot}><ScrollView showsVerticalScrollIndicator persistentScrollbar keyboardShouldPersistTaps="handled" contentContainerStyle={styles.wrap}>
-      <View style={styles.manageHeader}><Text style={[styles.title,{fontSize:textScale.screenTitle,lineHeight:Math.round(textScale.screenTitle*1.25)}]}>{t('Gestisci')}</Text>{item.status!=='done' ? <Pressable disabled={busy} onPress={() => void postponeOneDay()} style={styles.postponeButton}><Text style={styles.postponeButtonText}>{t('Rimanda di 1 giorno')}</Text></Pressable> : null}</View>
+      <View style={styles.manageHeader}><Text style={[styles.title,{fontSize:textScale.screenTitle,lineHeight:Math.round(textScale.screenTitle*1.25)}]}>{t('Gestisci')}</Text><View style={styles.headerActions}>{item.status!=='done' ? <Pressable disabled={busy} onPress={() => requestComplete(item,(id,scope)=>complete(id,scope).then(()=>onClose()))} style={styles.postponeButton}><Text style={styles.postponeButtonText}>{t('Completa')}</Text></Pressable> : <Pressable disabled={busy} onPress={() => void undoCompletion()} style={styles.postponeButton}><Text style={styles.postponeButtonText}>{t('Annulla Completamento')}</Text></Pressable>}{item.status!=='done' ? <Pressable disabled={busy} onPress={() => void postponeOneDay()} style={styles.postponeButton}><Text style={styles.postponeButtonText}>{t('Rimanda di 1 giorno')}</Text></Pressable> : null}</View></View>{saveMessage?<Card><Text style={styles.saveMessage}>{saveMessage}</Text></Card>:null}
       <SectionTitle title={t('1. Tipo')} subtitle={t('Evento per un appuntamento fisso; task per un’attività.')}/>
       <View style={styles.kindRow}>{(['task','event'] as const).map((value) => <Pressable key={value} onPress={() => { if (value !== kind) setKind(value); }} style={[styles.kindCard, kind === value && styles.kindCardActive]}><Text style={[styles.kindTitle, kind === value && styles.kindTitleActive]}>{value === 'event' ? t('Evento') : t('Task')}</Text><Text style={[styles.kindHelp, kind === value && styles.kindTitleActive]}>{value === 'event' ? t('Occupa uno spazio nel calendario') : t('Richiede un’azione')}</Text></Pressable>)}</View>
 
@@ -325,25 +327,33 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
 
       <SectionTitle title={t('3. Informazioni essenziali')}/><Card>
         <Field autoGrow required label={t('Titolo')} value={title} onChangeText={setTitle} placeholder={kind === 'event' ? t('Es. Visita pediatrica') : t('Es. Preparare il budget')}/>
-        <Pressable accessibilityRole="button" accessibilityState={{expanded:showAdvancedOptions}} onPress={()=>setShowAdvancedOptions(value=>!value)} style={styles.detailsToggle}><Text style={styles.detailsToggleText}>{showAdvancedOptions?t('Nascondi opzioni avanzate'):t('Opzioni avanzate')}</Text><Text style={styles.chevron}>{showAdvancedOptions?'−':'+'}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{expanded:showAdvancedOptions}} onPress={()=>setShowAdvancedOptions(value=>!value)} style={styles.detailsToggle}><Text style={styles.detailsToggleText}>{showAdvancedOptions?t('Nascondi opzioni avanzate'):t('Mostra opzioni avanzate')}</Text><Text style={styles.chevron}>{showAdvancedOptions?'−':'+'}</Text></Pressable>
         {showAdvancedOptions ? <>
+        <View style={styles.rowBetween}><Text style={[styles.fieldLabel,{fontSize:textScale.label}]}>{t('Giornata intera')}</Text><Switch value={allDay} onValueChange={toggleAllDay}/></View>
+        <View style={styles.inline}><View style={[styles.flex, styles.field]}><Text numberOfLines={1} style={[styles.fieldLabelFixed,{fontSize:textScale.label}]}>{t('Data di inizio')}<Text style={styles.required}> *</Text></Text><Pressable onPress={() => setDatePickerTarget('start')} style={styles.dateButton}><Text style={styles.dateButtonText}>{dateStr}</Text></Pressable></View><View style={styles.flex}><Field fixedLabel singleLineLabel required label={t('Orario di inizio')} value={timeStr} onChangeText={updateStartTime} placeholder="HH:MM"/></View></View>
+        <View style={styles.inline}><View style={[styles.flex, styles.field]}><Text style={[styles.fieldLabelFixed,{fontSize:textScale.label}]}>{t('Data di fine')}<Text style={styles.required}> *</Text></Text><Pressable onPress={() => setDatePickerTarget('end')} style={styles.dateButton}><Text style={styles.dateButtonText}>{endDate}</Text></Pressable></View><View style={styles.flex}><Field fixedLabel singleLineLabel required label={t('Orario di fine')} value={endTime} onChangeText={updateEndTime} placeholder="HH:MM"/></View></View>
+        <Text style={[styles.fieldLabel,{fontSize:textScale.label}]}>{t('Durata')}<Text style={styles.required}> *</Text></Text><View style={styles.inline}><View style={styles.flex}><Field label={t('giorni')} value={days} onChangeText={(value) => setDurationInput('days',value)} keyboardType="number-pad" placeholder="0"/></View><View style={styles.flex}><Field label={t('ore')} value={hours} onChangeText={(value) => setDurationInput('hours',value)} keyboardType="number-pad" placeholder="0"/></View><View style={styles.flex}><Field label={t('minuti')} value={minutes} onChangeText={(value) => setDurationInput('minutes',value)} keyboardType="number-pad" placeholder="0"/></View></View>
         <Text style={[styles.fieldLabel,styles.fieldLabelSpaced,{fontSize:textScale.label}]}>{t('Caratteristiche')}</Text>
         <View style={styles.rowWrap}>
           <Choice label={t('👤 Da solo')} active={markers.people==='solo'} onPress={()=>setMarkers(v=>({...v,people:v.people==='solo'?null:'solo'}))}/>
           <Choice label={t('👥 Con altre persone')} active={markers.people==='together'} onPress={()=>setMarkers(v=>({...v,people:v.people==='together'?null:'together'}))}/>
         </View>
         <View style={styles.rowWrap}>
-          <Choice label={t('🏠 Solo a casa')} active={markers.place==='home'} onPress={()=>setMarkers(v=>({...v,place:v.place==='home'?null:'home'}))}/>
+          <Choice label={t('🏠 A casa')} active={markers.place==='home'} onPress={()=>setMarkers(v=>({...v,place:v.place==='home'?null:'home'}))}/>
+          <Choice label={t('🏢 Al lavoro')} active={markers.place==='work'} onPress={()=>setMarkers(v=>({...v,place:v.place==='work'?null:'work'}))}/>
+          <Choice label={t('🚆 Sui mezzi')} active={markers.place==='transport'} onPress={()=>setMarkers(v=>({...v,place:v.place==='transport'?null:'transport'}))}/>
           <Choice label={t('🌍 Ovunque')} active={markers.place==='anywhere'} onPress={()=>setMarkers(v=>({...v,place:v.place==='anywhere'?null:'anywhere'}))}/>
         </View>
         <View style={styles.rowWrap}>
-          <Choice label={t('💻 Online')} active={markers.online} onPress={()=>setMarkers(v=>({...v,online:!v.online}))}/>
-          <Choice label={t('🚗 Richiede spostamento')} active={markers.travel} onPress={()=>setMarkers(v=>({...v,travel:!v.travel}))}/>
+          <Choice label={t('Mattina')} active={markers.timeOfDay==='morning'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='morning'?null:'morning'}))}/>
+          <Choice label={t('Pomeriggio')} active={markers.timeOfDay==='afternoon'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='afternoon'?null:'afternoon'}))}/>
+          <Choice label={t('Sera')} active={markers.timeOfDay==='evening'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='evening'?null:'evening'}))}/>
+          <Choice label={t('Notte')} active={markers.timeOfDay==='night'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='night'?null:'night'}))}/>
         </View>
-        <View style={styles.rowBetween}><Text style={[styles.fieldLabel,{fontSize:textScale.label}]}>{t('Giornata intera')}</Text><Switch value={allDay} onValueChange={toggleAllDay}/></View>
-        <View style={styles.inline}><View style={[styles.flex, styles.field]}><Text numberOfLines={1} style={[styles.fieldLabelFixed,{fontSize:textScale.label}]}>{t('Data di inizio')}<Text style={styles.required}> *</Text></Text><Pressable onPress={() => setDatePickerTarget('start')} style={styles.dateButton}><Text style={styles.dateButtonText}>{dateStr}</Text></Pressable></View><View style={styles.flex}><Field fixedLabel singleLineLabel required label={t('Orario di inizio')} value={timeStr} onChangeText={updateStartTime} placeholder="HH:MM"/></View></View>
-        <View style={styles.inline}><View style={[styles.flex, styles.field]}><Text style={[styles.fieldLabelFixed,{fontSize:textScale.label}]}>{t('Data di fine')}<Text style={styles.required}> *</Text></Text><Pressable onPress={() => setDatePickerTarget('end')} style={styles.dateButton}><Text style={styles.dateButtonText}>{endDate}</Text></Pressable></View><View style={styles.flex}><Field fixedLabel singleLineLabel required label={t('Orario di fine')} value={endTime} onChangeText={updateEndTime} placeholder="HH:MM"/></View></View>
-        <Text style={[styles.fieldLabel,{fontSize:textScale.label}]}>{t('Durata')}<Text style={styles.required}> *</Text></Text><View style={styles.inline}><View style={styles.flex}><Field label={t('giorni')} value={days} onChangeText={(value) => setDurationInput('days',value)} keyboardType="number-pad" placeholder="0"/></View><View style={styles.flex}><Field label={t('ore')} value={hours} onChangeText={(value) => setDurationInput('hours',value)} keyboardType="number-pad" placeholder="0"/></View><View style={styles.flex}><Field label={t('minuti')} value={minutes} onChangeText={(value) => setDurationInput('minutes',value)} keyboardType="number-pad" placeholder="0"/></View></View>
+        <View style={styles.rowWrap}>
+          <Choice label={t('💻 Online')} active={markers.online} onPress={()=>setMarkers(v=>({...v,online:!v.online,travel:false}))}/>
+          <Choice label={t('🚗 Richiede spostamento')} active={markers.travel} onPress={()=>setMarkers(v=>({...v,travel:!v.travel,online:false}))}/>
+        </View>
         {kind === 'task' ? <><Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>{t('Priorità')}</Text><Field label={t('Ordine di esecuzione')} value={priority} onChangeText={(value) => setPriority(value.replace(/\D/g,''))} keyboardType="number-pad" placeholder={t('Facoltativa')}/><Text style={styles.help}>{t('priority-order-help')}</Text></> : null}
         <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>{t('Ripeti')}{kind === 'task' ? ' (' + t('Ripetizione task gestita da FlowOS: Google Tasks non supporta la ricorrenza.') + ')' : ''}</Text><View style={styles.choices}>{(['none','daily','weekly','monthly','yearly'] as const).map((option) => <Choice key={option} label={t(REPEAT_KEYS[option])} active={repeat === option} onPress={() => setRepeat(option)}/>)}</View>{repeat!=='none'||item.googleRecurringEventId||item.recurrenceSeriesId?<View style={styles.field}><Text style={[styles.fieldLabelFixed,{fontSize:textScale.label}]}>{t('Fine della serie')} *</Text><Pressable onPress={()=>setDatePickerTarget('recurrence')} style={styles.dateButton}><Text style={styles.dateButtonText}>{repeatUntil||t('Seleziona una data')}</Text></Pressable>{repeat!=='none'&&repeatUntil?<Text style={styles.help}>{formatRecurrenceSummary(repeat,dateStr,repeatUntil,language)}</Text>:null}<Text style={styles.help}>{t('Tutte le occorrenze fino a questa data saranno create e mostrate.')}</Text></View>:null}
         <Text style={[styles.fieldLabel, styles.fieldLabelSpaced]}>{t('Notifiche promemoria')}</Text>{reminders.length ? <View style={styles.remindersList}>{reminders.map((reminder) => <View key={reminder.id} style={styles.reminderChip}><Text style={styles.reminderChipText}>{formatReminderOffsetLabel(reminder.minutesBefore, language)}</Text><Pressable onPress={() => removeReminder(reminder.id)}><Text style={styles.reminderRemove}>✕</Text></Pressable></View>)}</View> : null}
@@ -351,7 +361,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
         <View style={styles.inline}><View style={styles.flex}><Field fixedLabel label={t('giorni prima').replace(/\s+/, '\n')} value={customDays} onChangeText={(value) => setCustomDays(value.replace(/\D/g,''))} keyboardType="number-pad" placeholder="0"/></View><View style={styles.flex}><Field fixedLabel label={t('ore prima').replace(/\s+/, '\n')} value={customHours} onChangeText={(value) => setCustomHours(value.replace(/\D/g,''))} keyboardType="number-pad" placeholder="0"/></View><View style={styles.flex}><Field fixedLabel label={t('minuti prima').replace(/\s+/, '\n')} value={customMinutes} onChangeText={(value) => setCustomMinutes(value.replace(/\D/g,''))} keyboardType="number-pad" placeholder="0"/></View><Pressable onPress={() => { const offset = (Number(customDays)||0)*1440+(Number(customHours)||0)*60+(Number(customMinutes)||0); if(customDays !== '' || customHours !== '' || customMinutes !== '') { addReminder(offset); setCustomDays(''); setCustomHours(''); setCustomMinutes(''); } }} style={styles.addReminderButton}><Text style={styles.addReminderButtonText}>{t('Aggiungi')}</Text></Pressable></View>
         </> : null}
       </Card>
-      <Pressable onPress={() => setShowDetails((value) => !value)} style={styles.detailsToggle}><Text style={styles.detailsToggleText}>{showDetails ? t('Nascondi dettagli facoltativi') : t('Aggiungi descrizione, note, luogo o link')}</Text><Text style={styles.chevron}>{showDetails ? '−' : '+'}</Text></Pressable>{showDetails ? <Card><Field label={t('Descrizione')} value={description} onChangeText={setDescription} multiline placeholder={t('Informazioni principali')}/><Field label={t('Note private')} value={notes} onChangeText={setNotes} multiline placeholder={t('Dettagli utili per te')}/><Field label={t('Luogo')} value={location} onChangeText={setLocation} placeholder={t('Indirizzo o luogo')}/><Field label={t('Link')} value={link} onChangeText={setLink} keyboardType="url" autoCapitalize="none" placeholder="https://…"/></Card> : null}
+      <Pressable onPress={() => setShowDetails((value) => !value)} style={styles.detailsToggle}><Text style={styles.detailsToggleText}>{showDetails ? t('Nascondi note, luogo e link') : t('Mostra note, luogo e link')}</Text><Text style={styles.chevron}>{showDetails ? '−' : '+'}</Text></Pressable>{showDetails ? <Card><Field label={t('Note')} value={notes} onChangeText={setNotes} multiline placeholder={t('Dettagli utili per te')}/><Field label={t('Luogo')} value={location} onChangeText={setLocation} placeholder={t('Indirizzo o luogo')}/><Field label={t('Link')} value={link} onChangeText={setLink} keyboardType="url" autoCapitalize="none" placeholder="https://…"/></Card> : null}
 
       <Card style={styles.aiCard}>
         <View style={styles.aiHeader}><Text style={styles.aiTitle}>{language==='fr'?'Proposition AI':language==='en'?'AI suggestion':language==='es'?'Propuesta AI':'Proposta con AI'}</Text><Text style={styles.aiHint}>{language==='fr'?'Prépare une action concrète à partir de cette activité.':language==='en'?'Prepare a concrete next step based on this activity.':language==='es'?'Prepara una acción concreta a partir de esta actividad.':'Prepara un’azione concreta a partire da questa attività.'}</Text></View>
@@ -360,7 +370,6 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
         {aiProposal ? <><View style={styles.aiProposalBox}><Text selectable style={styles.aiProposalText}>{aiProposal}</Text></View><Button secondary label={language==='fr'?'Copier la proposition':language==='en'?'Copy suggestion':language==='es'?'Copiar propuesta':'Copia proposta'} onPress={()=>void copyAIProposal()}/></> : null}
       </Card>
       <Card style={styles.preview}><View style={styles.previewRow}><Text style={styles.previewTitle}>{formatActivityTitle(title.trim()||parsedTitle.title,markers)||t('Titolo')}</Text><Text style={styles.previewDestination}>{destinationName??t('nessuna disponibile')}</Text></View><Text style={styles.previewMeta}>{dateStr}{allDay?' · '+t('Tutto il giorno'):' · '+timeStr+' · '+formatDurationPreview(previewDurationMinutes,language)}</Text></Card>
-      {item.status!=='done' ? <Button secondary label={t('Completa')} onPress={() => requestComplete(item,(id,scope)=>complete(id,scope).then(()=>onClose()))} disabled={busy}/> : <Button secondary label={t('Annulla Completamento')} onPress={() => void undoCompletion()} disabled={busy}/>}
       {isFlowOSOnly ? <View style={styles.section}><Text style={styles.sectionTitle}>{t('Solo su FlowOS')}</Text><Text style={styles.help}>{t('Questo elemento non è mai stato sincronizzato con Google.')}</Text><Button secondary label={t('Sincronizza con Google')} onPress={() => void syncNow()} disabled={busy}/></View> : null}
 
       <View style={styles.section}><Text style={styles.sectionTitle}>{t('Elimina')}</Text>
@@ -390,7 +399,7 @@ const styles = StyleSheet.create({
   previewTitle:{fontSize:16,fontWeight:'700',color:palette.ink,flexShrink:1},
   previewDestination:{fontSize:12,color:palette.muted,flexShrink:1},
   previewMeta:{fontSize:13,color:palette.muted},
-  manageHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:10},
+  manageHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,marginBottom:10,flexWrap:'wrap'},headerActions:{flexDirection:'row',alignItems:'center',gap:6,flexShrink:0},saveMessage:{fontWeight:'700',color:palette.success},
   title:{fontSize:26,fontWeight:'700',color:palette.ink,marginBottom:0,flexShrink:1},
   postponeButton:{backgroundColor:palette.primary,borderRadius:12,paddingHorizontal:13,paddingVertical:10,alignItems:'center',justifyContent:'center'},
   postponeButtonText:{fontSize:13,fontWeight:'700',color:'#FFF'},

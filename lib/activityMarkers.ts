@@ -1,49 +1,5 @@
-export type ActivityMarkers = {
-  people: 'solo' | 'together' | null;
-  place: 'home' | 'anywhere' | null;
-  online: boolean;
-  travel: boolean;
-};
-
-export const EMPTY_ACTIVITY_MARKERS: ActivityMarkers = {
-  people: null,
-  place: null,
-  online: false,
-  travel: false,
-};
-
-const PREFIXES = ['👤', '👥', '🏠', '🌍', '💻', '🚗'];
-
-export function parseActivityTitle(value: string): { title: string; markers: ActivityMarkers } {
-  const markers: ActivityMarkers = { ...EMPTY_ACTIVITY_MARKERS };
-  let title = value.trim();
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const marker of PREFIXES) {
-      if (!title.startsWith(marker)) continue;
-      title = title.slice(marker.length).trimStart();
-      changed = true;
-      if (marker === '👤') markers.people = 'solo';
-      if (marker === '👥') markers.people = 'together';
-      if (marker === '🏠') markers.place = 'home';
-      if (marker === '🌍') markers.place = 'anywhere';
-      if (marker === '💻') markers.online = true;
-      if (marker === '🚗') markers.travel = true;
-      break;
-    }
-  }
-  return { title, markers };
-}
-
-export function formatActivityTitle(title: string, markers: ActivityMarkers): string {
-  const parts: string[] = [];
-  if (markers.people === 'solo') parts.push('👤');
-  if (markers.people === 'together') parts.push('👥');
-  if (markers.place === 'home') parts.push('🏠');
-  if (markers.place === 'anywhere') parts.push('🌍');
-  if (markers.online) parts.push('💻');
-  if (markers.travel) parts.push('🚗');
-  const cleanTitle = parseActivityTitle(title).title;
-  return [...parts, cleanTitle].filter(Boolean).join(' ');
-}
+export type ActivityMarkers={people:'solo'|'together'|null;place:'home'|'work'|'transport'|'anywhere'|null;timeOfDay:'morning'|'afternoon'|'evening'|'night'|null;online:boolean;travel:boolean};
+export const EMPTY_ACTIVITY_MARKERS:ActivityMarkers={people:null,place:null,timeOfDay:null,online:false,travel:false};
+const PREFIXES=['👤','👥','🏠','🏢','🚆','🌍','🕘','🌤','🌆','🌙','💻','🚗'];
+export function parseActivityTitle(value:string):{title:string;markers:ActivityMarkers}{const markers:ActivityMarkers={...EMPTY_ACTIVITY_MARKERS};let title=value.trim(),changed=true;while(changed){changed=false;for(const marker of PREFIXES){if(!title.startsWith(marker))continue;title=title.slice(marker.length).trimStart();changed=true;if(marker==='👤')markers.people='solo';if(marker==='👥')markers.people='together';if(marker==='🏠')markers.place='home';if(marker==='🏢')markers.place='work';if(marker==='🚆')markers.place='transport';if(marker==='🌍')markers.place='anywhere';if(marker==='🕘')markers.timeOfDay='morning';if(marker==='🌤')markers.timeOfDay='afternoon';if(marker==='🌆')markers.timeOfDay='evening';if(marker==='🌙')markers.timeOfDay='night';if(marker==='💻'){markers.online=true;markers.travel=false;}if(marker==='🚗'){markers.travel=true;markers.online=false;}break;}}return{title,markers};}
+export function formatActivityTitle(title:string,markers:ActivityMarkers):string{const parts:string[]=[];if(markers.people==='solo')parts.push('👤');if(markers.people==='together')parts.push('👥');if(markers.place==='home')parts.push('🏠');if(markers.place==='work')parts.push('🏢');if(markers.place==='transport')parts.push('🚆');if(markers.place==='anywhere')parts.push('🌍');if(markers.timeOfDay==='morning')parts.push('🕘');if(markers.timeOfDay==='afternoon')parts.push('🌤');if(markers.timeOfDay==='evening')parts.push('🌆');if(markers.timeOfDay==='night')parts.push('🌙');if(markers.online)parts.push('💻');else if(markers.travel)parts.push('🚗');return[...parts,parseActivityTitle(title).title].filter(Boolean).join(' ');}
