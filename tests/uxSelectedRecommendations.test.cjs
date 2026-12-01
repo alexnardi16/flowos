@@ -216,14 +216,12 @@ test('Quick create keeps advanced fields collapsed and provides a progressive hi
   const capture = read('app/(tabs)/capture.tsx');
   assert.match(capture, /showAdvancedOptions/);
   assert.match(capture, /Opzioni avanzate/);
-  assert.match(capture, /ProgressiveHint id="quick-create"/);
+  assert.doesNotMatch(capture, /ProgressiveHint/);
 });
 
-test('Progressive onboarding hints are persisted and dismissible', () => {
-  const source = read('components/ProgressiveHint.tsx');
-  assert.match(source, /flowos-onboarding-/);
-  assert.match(source, /AsyncStorage\.setItem/);
-  assert.match(source, /setVisible\(false\)/);
+test('First-use onboarding hint boxes are removed from every app section', () => {
+  for (const file of ['app/(tabs)/today.tsx','app/(tabs)/plan.tsx','app/(tabs)/calendar.tsx','app/(tabs)/capture.tsx','app/(tabs)/me.tsx']) assert.doesNotMatch(read(file), /ProgressiveHint|Suggerimento (Oggi|Lista|Calendario|Aggiungi|Widget)/);
+  assert.equal(fs.existsSync(path.join(root,'components/ProgressiveHint.tsx')), false);
 });
 
 test('Task and event types use consistent vector icons across Today, List, Calendar and Create preview', () => {

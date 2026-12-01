@@ -5,7 +5,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FlatList, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActivityKindTag, Card, EmptyState, ScreenShell, SectionTitle, palette } from '@/components/ui';
 import { QuickAddMenu } from '@/components/QuickAddMenu';
-import { ProgressiveHint } from '@/components/ProgressiveHint';
 import { CommitmentSourceTag } from '@/components/CommitmentSourceTag';
 import { ManageSheet } from '@/components/ManageSheet';
 import { friendlyCalendarName, getGoogleWorkspaceStatus, type GoogleWorkspaceStatus } from '@/lib/googleWorkspace';
@@ -212,7 +211,7 @@ export default function Plan(){
         }
       }}
       onEndReachedThreshold={0.25}
-      ListHeaderComponent={<View><ProgressiveHint id="list-filters">{t('Suggerimento Lista: usa la ricerca e i filtri per trovare rapidamente attività e calendari di provenienza.')}</ProgressiveHint><SectionTitle title={t('Elementi')} subtitle={t('Tocca una scheda per aprirla.')}/></View>}
+      ListHeaderComponent={<View><SectionTitle title={t('Elementi')} subtitle={t('Tocca una scheda per aprirla.')}/></View>}
       ListEmptyComponent={<EmptyState title={t('Nessun risultato')} message={t(query.trim()?'Prova con un’altra ricerca oppure aggiungi un nuovo elemento.':'Aggiungi un nuovo elemento per iniziare.')}/>}
       ListFooterComponent={!showAllPastGroups&&visiblePastGroupsCount<pastGroups.length?<Pressable accessibilityRole="button" onPress={loadPreviousGroups} style={styles.loadPreviousButton}><Text style={styles.loadPreviousButtonText}>{t('Carica le date precedenti')}</Text></Pressable>:null}
       renderItem={({item:row})=>{
