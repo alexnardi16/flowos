@@ -473,7 +473,7 @@ test('Android widgets retain default grid size and allow compact resizing',()=>{
 test('Android Today widget leaves unused space transparent and preserves vertical list scrolling',()=>{
   const source=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');
   assert.match(source,/backgroundColor:transparentUnusedSpace\?'rgba\(0, 0, 0, 0\)':backgroundColor as any, borderRadius:20/);
-  assert.match(source,/backgroundColor:activeAction==='today'\?buttonBackgroundColor as any:backgroundColor as any, borderRadius:12/);
+  assert.match(source,/backgroundColor:backgroundColor as any, borderRadius:12/);
   assert.match(source,/<ListWidget style=\{\{ width:'match_parent', height:'match_parent', backgroundColor:transparentUnusedSpace\?'rgba\(0, 0, 0, 0\)':backgroundColor as any \}\}>/);
   assert.match(source,/<ListWidget[\s\S]*items\.map/);
   assert.match(source,/height:'match_parent'/);
@@ -839,4 +839,4 @@ test('Today widget refresh is centralized for every commitment-store mutation',(
   assert.doesNotMatch(actions,/refreshWidget\(/,'individual actions must not manage widget refresh separately');
 });
 
-test('Today widget header background and activity count stay neutral during button feedback',()=>{const source=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const header=source.slice(source.indexOf('<FlexWidget style={{ width:\'match_parent\', height:34'),source.indexOf('<ListWidget'));assert.match(header,/backgroundColor:backgroundColor as any/);assert.doesNotMatch(header,/activeAction/);assert.doesNotMatch(header,/backgroundColor:.*buttonBackgroundColor/);assert.doesNotMatch(header,/text={activeAction/);});
+test('Today widget header background and activity count stay neutral during button feedback',()=>{const source=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const header=source.slice(source.indexOf('<FlexWidget style={{ width:\'match_parent\', height:34'),source.indexOf('<ListWidget'));const titleAndCount=header.slice(0,header.indexOf('<FlexWidget style={{ flexDirection:\'row\', alignItems:\'center\' }}>'));assert.match(header,/backgroundColor:backgroundColor as any/);assert.doesNotMatch(titleAndCount,/activeAction/);assert.doesNotMatch(titleAndCount,/backgroundColor:.*buttonBackgroundColor/);assert.doesNotMatch(titleAndCount,/text={activeAction/);});
