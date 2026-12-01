@@ -25,7 +25,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
   const startedAt=Date.now();
   try {
     const [language,appearance]=await Promise.all([getLanguage(),getWidgetAppearance()]);
-    let activeAction:string|null=null;try{const raw=await AsyncStorage.getItem('flowos-widget-feedback-v1');const value=raw?JSON.parse(raw):null;if(value&&Date.now()-Number(value.at)<2600)activeAction=typeof value.action==='string'?value.action:null;else if(raw)await AsyncStorage.removeItem('flowos-widget-feedback-v1');}catch{}
+    let activeAction:string|null=null;try{const raw=await AsyncStorage.getItem('flowos-widget-feedback-v1');const value=raw?JSON.parse(raw):null;if(value&&Date.now()-Number(value.at)<2000)activeAction=typeof value.action==='string'?value.action:null;else if(raw)await AsyncStorage.removeItem('flowos-widget-feedback-v1');}catch{}
     // Render immediately with the latest cached names. A slow status request
     // must never hold up the visual refresh of either native widget.
     const status=getCachedGoogleWorkspaceStatus();

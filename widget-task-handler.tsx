@@ -22,8 +22,8 @@ import { activitySourceColor, activitySourceKey, buildActivitySourceColors } fro
 import { colorWithOpacity, getWidgetAppearance, sourceAppearanceColor, type WidgetAppearance } from './lib/widgetAppearance';
 
 const WIDGET_FEEDBACK_KEY='flowos-widget-feedback-v1';
-async function readWidgetFeedbackAction():Promise<string|null>{try{const raw=await AsyncStorage.getItem(WIDGET_FEEDBACK_KEY);if(!raw)return null;const value=JSON.parse(raw);if(typeof value?.action==='string'&&Date.now()-Number(value.at)<2600)return value.action;await AsyncStorage.removeItem(WIDGET_FEEDBACK_KEY);}catch{}return null;}
-function scheduleWidgetFeedbackReset(props:WidgetTaskHandlerProps,token:string){setTimeout(()=>{void(async()=>{try{if(await AsyncStorage.getItem(WIDGET_FEEDBACK_KEY)!==token)return;await AsyncStorage.removeItem(WIDGET_FEEDBACK_KEY);await widgetTaskHandler({...props,widgetAction:'WIDGET_CLICK',clickAction:undefined,clickActionData:undefined} as WidgetTaskHandlerProps);}catch(error){recordDiagnostic('widget-feedback-reset-failed',error,'warn');}})();},1800);}
+async function readWidgetFeedbackAction():Promise<string|null>{try{const raw=await AsyncStorage.getItem(WIDGET_FEEDBACK_KEY);if(!raw)return null;const value=JSON.parse(raw);if(typeof value?.action==='string'&&Date.now()-Number(value.at)<2000)return value.action;await AsyncStorage.removeItem(WIDGET_FEEDBACK_KEY);}catch{}return null;}
+function scheduleWidgetFeedbackReset(props:WidgetTaskHandlerProps,token:string){setTimeout(()=>{void(async()=>{try{if(await AsyncStorage.getItem(WIDGET_FEEDBACK_KEY)!==token)return;await AsyncStorage.removeItem(WIDGET_FEEDBACK_KEY);await widgetTaskHandler({...props,widgetAction:'WIDGET_CLICK',clickAction:undefined,clickActionData:undefined} as WidgetTaskHandlerProps);}catch(error){recordDiagnostic('widget-feedback-reset-failed',error,'warn');}})();},1500);}
 
 const STORAGE_KEY='flowos-store-v2';
 const CALENDAR_CACHE_KEY='flowos-calendar-widget-v2';

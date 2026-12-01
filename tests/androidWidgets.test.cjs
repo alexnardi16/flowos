@@ -816,7 +816,7 @@ test('List opens directly on Today and only adds older date groups when the user
   assert.match(source,/userHasScrolledList\.current=false;\n    pendingTodayScroll\.current=true/);
 });
 
-test('All Android widget buttons show short-lived visual feedback after a click',()=>{const today=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const calendar=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');const handler=fs.readFileSync('widget-task-handler.tsx','utf8');assert.match(today,/activeAction==='sync'/);assert.match(today,/activeAction==='voice'/);assert.match(today,/activeAction==='add'/);assert.match(today,/activeAction===`postpone:\$\{item\.id\}`/);assert.match(today,/activeAction===`complete:\$\{item\.id\}`/);assert.match(calendar,/activeAction==='today'/);assert.match(calendar,/olderActive/);assert.match(calendar,/newerActive/);assert.match(handler,/WIDGET_FEEDBACK_KEY/);assert.match(handler,/scheduleWidgetFeedbackReset/);assert.match(handler,/1800/);});
+test('All Android widget buttons show short-lived visual feedback after a click',()=>{const today=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const calendar=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');const handler=fs.readFileSync('widget-task-handler.tsx','utf8');assert.match(today,/activeAction==='sync'/);assert.match(today,/activeAction==='voice'/);assert.match(today,/activeAction==='add'/);assert.match(today,/activeAction===`postpone:\$\{item\.id\}`/);assert.match(today,/activeAction===`complete:\$\{item\.id\}`/);assert.match(calendar,/activeAction==='today'/);assert.match(calendar,/olderActive/);assert.match(calendar,/newerActive/);assert.match(handler,/WIDGET_FEEDBACK_KEY/);assert.match(handler,/scheduleWidgetFeedbackReset/);assert.match(handler,/1500/);assert.match(handler,/Date\.now\(\)-Number\(value\.at\)<2000/);});
 
 
 test('asynchronous Google-status refreshes always reuse the latest submitted widget snapshot',()=>{
@@ -838,3 +838,5 @@ test('Today widget refresh is centralized for every commitment-store mutation',(
   const actions=store.slice(store.indexOf('export const useFlowStore'),subscription);
   assert.doesNotMatch(actions,/refreshWidget\(/,'individual actions must not manage widget refresh separately');
 });
+
+test('Today widget header background and activity count stay neutral during button feedback',()=>{const source=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const header=source.slice(source.indexOf('<FlexWidget style={{ width:\'match_parent\', height:34'),source.indexOf('<ListWidget'));assert.match(header,/backgroundColor:backgroundColor as any/);assert.doesNotMatch(header,/activeAction/);assert.doesNotMatch(header,/backgroundColor:.*buttonBackgroundColor/);assert.doesNotMatch(header,/text={activeAction/);});
