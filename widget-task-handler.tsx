@@ -201,7 +201,7 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
   }
   let pendingGoogleSync:Promise<void>|null=null;
   if(props.widgetAction==='WIDGET_CLICK'){
-    if(props.clickAction==='SYNC_GOOGLE'){await runWidgetSync();}
+    if(props.clickAction==='SYNC_GOOGLE'){void runWidgetSync();}
     else if(props.clickAction==='COMPLETE'){
       const id=String((props.clickActionData as Record<string,unknown>|undefined)?.id??'');
       if(id)try{const result=await runWidgetComplete(id);pendingGoogleSync=result.sync;recordDiagnostic('widget-complete-local-update-ready',{id,googleSyncPending:Boolean(pendingGoogleSync)});}catch(error){recordDiagnostic('widget-complete-failed',error,'warn');}

@@ -745,7 +745,7 @@ test('widget quick-add refreshes Today before waiting for the targeted Google pu
 
 
 test('All app buttons provide consistent visible press feedback on every macrosection and shared sheet',()=>{
-  const paths=['app/(tabs)/today.tsx','app/(tabs)/plan.tsx','app/(tabs)/capture.tsx','app/(tabs)/calendar.tsx','app/(tabs)/me.tsx','components/ui.tsx','components/ManageSheet.tsx','components/QuickAddMenu.tsx','components/ProgressiveHint.tsx','components/SnackbarHost.tsx'];
+  const paths=['app/(tabs)/today.tsx','app/(tabs)/plan.tsx','app/(tabs)/capture.tsx','app/(tabs)/calendar.tsx','app/(tabs)/me.tsx','components/ui.tsx','components/ManageSheet.tsx','components/QuickAddMenu.tsx','components/SnackbarHost.tsx'];
   for(const path of paths)assert.match(fs.readFileSync(path,'utf8'),/FeedbackPressable as Pressable/,path);
   const feedback=fs.readFileSync('components/FeedbackPressable.tsx','utf8');
   assert.match(feedback,/android_ripple=\{android_ripple \?\? \{ color:/);

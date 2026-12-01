@@ -239,7 +239,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
   }
 
   const previewDurationMinutes=Math.max(1,(Number(days)||0)*1440+(Number(hours)||0)*60+(Number(minutes)||0));
-  const isFlowOSOnly = !item.externalId;
+  const isFlowOSOnly = !savedBaseline.externalId;
   async function proposeWithAI() {
     if (aiBusy) return;
     setAiBusy(true);
