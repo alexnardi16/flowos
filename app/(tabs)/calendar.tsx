@@ -27,12 +27,12 @@ function multiDaySegment(item:Commitment,date:Date){
   const dates=activityDayDates(item);const current=keyFor(date);const first=keyFor(dates[0]);const last=keyFor(dates[dates.length-1]);
   return current===first?'start':current===last?'end':'middle';
 }
-function formatItemTime(item:Commitment,language:import('@/lib/i18n').Language){
+function formatItemTime(item:Commitment,language:import('@/lib/i18n').Language,includeEndTime=true){
   if(item.allDay)return '';
   const value=itemDate(item);if(!value)return '';
   const start=new Date(value);
   const startText=start.toLocaleTimeString(localeForLanguage(language),{hour:'2-digit',minute:'2-digit'});
-  if(!item.durationMinutes)return startText;
+  if(!includeEndTime||!item.durationMinutes)return startText;
   const end=new Date(start.getTime()+item.durationMinutes*60000);
   return `${startText} - ${end.toLocaleTimeString(localeForLanguage(language),{hour:'2-digit',minute:'2-digit'})}`;
 }
@@ -47,6 +47,7 @@ export default function Calendar(){
   const[google,setGoogle]=useState<GoogleWorkspaceStatus|null>(null);
   const[showCompletedCalendarEvents,setShowCompletedCalendarEvents]=useState(true);
   const[showCompletedCalendarTasks,setShowCompletedCalendarTasks]=useState(false);
+  const[calendarDensity,setCalendarDensity]=useState<'comfortable'|'balanced'|'compact'>('balanced');
   const params=useLocalSearchParams<{widgetAction?:string;date?:string;id?:string}>();
   const scrollRef=useRef<import('react-native').ScrollView|null>(null);
   const weekOffsets=useRef(new Map<number,number>());
@@ -54,7 +55,7 @@ export default function Calendar(){
   const hasCalendarFocused=useRef(false);
 
   useEffect(()=>{void getGoogleWorkspaceStatus().then(setGoogle).catch(()=>setGoogle(null));},[]);
-  useFocusEffect(useCallback(()=>{let active=true;void getWidgetAppearance().then(value=>{if(active){setShowCompletedCalendarEvents(value.showCompletedCalendarEvents);setShowCompletedCalendarTasks(value.showCompletedCalendarTasks);}});return()=>{active=false;};},[]));
+  useFocusEffect(useCallback(()=>{let active=true;void getWidgetAppearance().then(value=>{if(active){setShowCompletedCalendarEvents(value.showCompletedCalendarEvents);setShowCompletedCalendarTasks(value.showCompletedCalendarTasks);setCalendarDensity(value.density);}});return()=>{active=false;};},[]));
   useEffect(()=>{const action=typeof params.widgetAction==='string'?params.widgetAction:undefined;const id=typeof params.id==='string'?params.id:null;if(action==='sync')void syncWithGoogle();if(action==='manage'&&id) setManageId(id);},[params.widgetAction,params.id,syncWithGoogle]);
 
   const weeks=useMemo(()=>{
@@ -123,8 +124,8 @@ export default function Calendar(){
               <View style={styles.dayActivities}>
                 {items.map(item=>{const segment=multiDaySegment(item,date);return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Gestisci')}: ${item.title}`} onPress={()=>setManageId(item.id)} style={({pressed})=>[styles.item,sourceStyle(item,sourceColors),segment==='start'&&styles.multiDayStart,segment==='middle'&&styles.multiDayMiddle,segment==='end'&&styles.multiDayEnd,pressed&&styles.itemPressed]}>
                   {<>
-                  {formatItemTime(item,language) ? <Text style={styles.itemTime}>{formatItemTime(item,language)}</Text> : null}
-                  {item.kind==='task'&&!item.allDay?<Text style={styles.itemDuration}>{t('Durata')}: {formatDurationLabel(item)}</Text>:null}
+                  {formatItemTime(item,language,calendarDensity!=='balanced') ? <Text style={styles.itemTime}>{formatItemTime(item,language,calendarDensity!=='balanced')}</Text> : null}
+                  {calendarDensity!=='balanced'&&item.kind==='task'&&!item.allDay?<Text style={styles.itemDuration}>{t('Durata')}: {formatDurationLabel(item)}</Text>:null}
                   <View style={styles.itemTitleRow}>{item.kind==='task'&&item.priority ? <Text style={styles.itemPriority}>{item.priority}</Text> : null}<Ionicons name={item.kind==='event'?'calendar-outline':'checkbox-outline'} size={8} color={palette.primary}/><Text style={styles.itemTitle}>{item.title}</Text></View>
                   {item.location?<View style={styles.itemTitleRow}><Ionicons name="location-outline" size={8} color={palette.muted}/><Text style={styles.itemMeta}>{item.location}</Text></View>:null}
                   </>}
