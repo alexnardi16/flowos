@@ -66,7 +66,7 @@ function itemHeight(item: AndroidCalendarItem,density:'comfortable'|'balanced'|'
   const compact=density==='compact',comfortable=density==='comfortable';
   const lines=itemTitleLines(item).length;
   const timeHeight=item.time?(compact?7:comfortable?11:ITEM_TIME_HEIGHT):0;
-  const durationHeight=item.duration&&comfortable?9:0;
+  const durationHeight=item.duration&&density!=='balanced'?(compact?6:9):0;
   const titleLine=compact?7:comfortable?12:ITEM_TITLE_LINE_HEIGHT;
   const vertical=compact?1:comfortable?3:ITEM_VERTICAL_PADDING;
   return vertical*2+timeHeight+durationHeight+lines*titleLine+6;
@@ -141,7 +141,7 @@ export function CalendarWidget({ weeks, hasOlderWeeks=false, hasNewerWeeks=false
                         <FlexWidget key={item.id} style={{ width: 'match_parent', height: itemHeight(item,density), marginTop: 3, padding: 2, borderTopLeftRadius:item.multiDaySegment==='middle'||item.multiDaySegment==='end'?0:5, borderBottomLeftRadius:item.multiDaySegment==='middle'||item.multiDaySegment==='end'?0:5, borderTopRightRadius:item.multiDaySegment==='middle'||item.multiDaySegment==='start'?0:5, borderBottomRightRadius:item.multiDaySegment==='middle'||item.multiDaySegment==='start'?0:5, marginLeft:item.multiDaySegment==='middle'||item.multiDaySegment==='end'?-2:0, marginRight:item.multiDaySegment==='middle'||item.multiDaySegment==='start'?-2:0, borderWidth: 1, borderColor: borderColor as any, backgroundColor: item.sourceColor, flexDirection: 'column' }} clickAction="OPEN_URI" clickActionData={{ uri: `flowos://calendar?widgetAction=manage&id=${encodeURIComponent(item.id)}` }} accessibilityLabel={`Gestisci ${item.title}`}>
                           {showDetails&&item.kind ? <TextWidget text={item.kind.toUpperCase()} style={{fontSize:4,lineHeight:6,fontWeight:'bold',color:textColor as any}}/> : null}
                           {showDetails&&item.time ? <TextWidget text={density==='balanced'?item.time.split(' - ')[0]:item.time} style={{ fontSize: density==='compact'?4:density==='comfortable'?6:5, lineHeight: density==='compact'?7:density==='comfortable'?11:ITEM_TIME_HEIGHT, fontWeight: 'bold', color: textColor as any }} /> : null}
-                          {showDetails&&density==='comfortable'&&item.duration ? <TextWidget text={item.duration} style={{ fontSize: 6, lineHeight: 9, color: textColor as any }} /> : null}
+                          {showDetails&&density!=='balanced'&&item.duration ? <TextWidget text={item.duration} style={{ fontSize: 6, lineHeight: 9, color: textColor as any }} /> : null}
                           {showDetails?<FlexWidget style={{ flex:1, flexDirection:'row', alignItems:'flex-start' }}>
                             {item.priority ? <TextWidget text={String(item.priority)} style={{ width:8, fontSize: density==='compact'?4:density==='comfortable'?6:5, lineHeight: density==='compact'?7:density==='comfortable'?12:ITEM_TITLE_LINE_HEIGHT, fontWeight: 'bold', color: PRIMARY }} /> : null}
                             <FlexWidget style={{ flex:1, flexDirection:'column' }}>
