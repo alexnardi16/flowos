@@ -351,7 +351,7 @@ test('Per-day completion metadata is persisted without marking Google items pend
 test('Calendar app and widget show multi-day details on every intersected date', () => {
   const calendar = read('app/(tabs)/calendar.tsx');
   const widget = read('widgets/android/CalendarWidget.tsx');
-  assert.match(calendar, /formatItemTime\(item,language\)/);
+  assert.match(calendar, /formatItemTime\(item,language,true\)/);
   assert.match(calendar, /<Text style=\{styles\.itemTitle\}>\{item\.title\}/);
   assert.match(widget, /const showDetails=true/);
 });
