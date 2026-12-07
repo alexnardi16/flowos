@@ -470,7 +470,7 @@ test('Android Today widget accounts for multiline titles, time and explicit dura
 test('Android Calendar widget accounts for the extra task-duration line',()=>{
   const source=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
   assert.match(source,/duration\?: string/);
-  assert.match(source,/durationHeight=item\.duration\?\(compact\?6:comfortable\?9:ITEM_DURATION_HEIGHT\):0/);
+  assert.match(source,/const timeHeight=item\.time&&!compact\?\(comfortable\?11:ITEM_TIME_HEIGHT\):0/);\n  assert.match(source,/const durationHeight=item\.duration&&comfortable\?9:0/);
   assert.match(source,/text=\{item\.duration\}/);
 });
 
