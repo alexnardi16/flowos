@@ -40,6 +40,17 @@ test('Android Calendar widget reserves title width for task priority when measur
   assert.match(source,/height: itemHeight\(item,density\)/);
 });
 
+test('Standard global density hides task durations and end times in both Calendars',()=>{
+  const widget=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
+  const calendar=fs.readFileSync('app/(tabs)/calendar.tsx','utf8');
+  assert.match(widget,/density==='balanced'\?item\.time\.split\(' - '\)\[0\]:item\.time/);
+  assert.match(widget,/showDetails&&density==='comfortable'&&item\.duration/);
+  assert.match(widget,/const durationHeight=item\.duration&&comfortable\?9:0/);
+  assert.match(calendar,/setCalendarDensity\(value\.density\)/);
+  assert.match(calendar,/formatItemTime\(item,language,calendarDensity!=='balanced'\)/);
+  assert.match(calendar,/calendarDensity!=='balanced'&&item\.kind==='task'/);
+});
+
 test('Android Calendar widget always sizes root and list to the real launcher bounds',()=>{
   const source=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
   const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
