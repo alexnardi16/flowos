@@ -40,15 +40,30 @@ test('Android Calendar widget reserves title width for task priority when measur
   assert.match(source,/height: itemHeight\(item,density\)/);
 });
 
-test('Standard global density hides task durations and end times in both Calendars',()=>{
+test('Calendar density consistently controls start time, end time and duration for tasks and events',()=>{
   const widget=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
   const calendar=fs.readFileSync('app/(tabs)/calendar.tsx','utf8');
-  assert.match(widget,/density==='balanced'\?item\.time\.split\(' - '\)\[0\]:item\.time/);
-  assert.match(widget,/showDetails&&density!=='balanced'&&item\.duration/);
-  assert.match(widget,/const durationHeight=item\.duration&&density!=='balanced'\?\(compact\?6:9\):0/);
-  assert.match(calendar,/setCalendarDensity\(value\.density\)/);
-  assert.match(calendar,/formatItemTime\(item,language,calendarDensity!=='balanced'\)/);
-  assert.match(calendar,/calendarDensity!=='balanced'&&item\.kind==='task'/);
+  const data=fs.readFileSync('lib/calendarWidgetData.ts','utf8');
+  assert.match(widget,/density!=='compact'&&item\.time/);
+  assert.match(widget,/density==='comfortable'&&item\.duration/);
+  assert.match(widget,/const timeHeight=item\.time&&!compact/);
+  assert.match(widget,/const durationHeight=item\.duration&&comfortable\?9:0/);
+  assert.match(calendar,/calendarDensity!=='compact'&&formatItemTime\(item,language,true\)/);
+  assert.match(calendar,/calendarDensity==='comfortable'&&!item\.allDay/);
+  assert.match(data,/duration:!item\.allDay/);
+});
+test('Completed Calendar tasks and events have independent grey styling preferences',()=>{
+  const settings=fs.readFileSync('app/(tabs)/me.tsx','utf8');
+  const appearance=fs.readFileSync('lib/widgetAppearance.ts','utf8');
+  const calendar=fs.readFileSync('app/(tabs)/calendar.tsx','utf8');
+  const data=fs.readFileSync('lib/calendarWidgetData.ts','utf8');
+  assert.match(settings,/widgetAppearance\.showCompletedCalendarTasks\?/);
+  assert.match(settings,/widgetAppearance\.showCompletedCalendarEvents\?/);
+  assert.match(appearance,/greyCompletedCalendarTasks: false/);
+  assert.match(appearance,/greyCompletedCalendarEvents: false/);
+  assert.match(calendar,/greyCompletedCalendarTasks/);
+  assert.match(calendar,/greyCompletedCalendarEvents/);
+  assert.match(data,/greyed:item\.status==='done'/);
 });
 
 test('Android Calendar widget always sizes root and list to the real launcher bounds',()=>{
