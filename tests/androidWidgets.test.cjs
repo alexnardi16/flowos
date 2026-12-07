@@ -44,8 +44,8 @@ test('Standard global density hides task durations and end times in both Calenda
   const widget=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
   const calendar=fs.readFileSync('app/(tabs)/calendar.tsx','utf8');
   assert.match(widget,/density==='balanced'\?item\.time\.split\(' - '\)\[0\]:item\.time/);
-  assert.match(widget,/showDetails&&density==='comfortable'&&item\.duration/);
-  assert.match(widget,/const durationHeight=item\.duration&&comfortable\?9:0/);
+  assert.match(widget,/showDetails&&density!=='balanced'&&item\.duration/);
+  assert.match(widget,/const durationHeight=item\.duration&&density!=='balanced'\?\(compact\?6:9\):0/);
   assert.match(calendar,/setCalendarDensity\(value\.density\)/);
   assert.match(calendar,/formatItemTime\(item,language,calendarDensity!=='balanced'\)/);
   assert.match(calendar,/calendarDensity!=='balanced'&&item\.kind==='task'/);
