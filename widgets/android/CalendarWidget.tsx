@@ -2,7 +2,7 @@ import React from 'react';
 import { widgetStrings, type Language } from '../../lib/i18n';
 import { FlexWidget, ImageWidget, ListWidget, TextWidget } from 'react-native-android-widget';
 
-export type AndroidCalendarItem = { id: string; title: string; kind:string; time: string; duration?: string; sourceColor: any; priority?: number; multiDaySegment?: 'start'|'middle'|'end' };
+export type AndroidCalendarItem = { id: string; title: string; kind:string; time: string; duration?: string; greyed?:boolean; sourceColor: any; priority?: number; multiDaySegment?: 'start'|'middle'|'end' };
 export type AndroidCalendarDay = { dateKey: string; label: string; isToday: boolean; items: AndroidCalendarItem[] };
 export type AndroidCalendarWeek = { title: string; days: AndroidCalendarDay[] };
 export type AndroidCalendarWidgetProps = { weeks: AndroidCalendarWeek[]; hasOlderWeeks?: boolean; hasNewerWeeks?: boolean; isLoading?: boolean; loadingProgress?: number; language?: Language; backgroundColor?: string; textColor?: string; buttonBackgroundColor?: string; buttonTextColor?: string; density?: 'comfortable'|'balanced'|'compact'; borderColor?:string; surfaceColor?:string; todaySurfaceColor?:string; activeNavigation?:'older'|'newer'|null;activeAction?:string|null };
@@ -65,8 +65,8 @@ function itemTitleLines(item: AndroidCalendarItem) {
 function itemHeight(item: AndroidCalendarItem,density:'comfortable'|'balanced'|'compact'='balanced') {
   const compact=density==='compact',comfortable=density==='comfortable';
   const lines=itemTitleLines(item).length;
-  const timeHeight=item.time?(compact?7:comfortable?11:ITEM_TIME_HEIGHT):0;
-  const durationHeight=item.duration&&density!=='balanced'?(compact?6:9):0;
+  const timeHeight=item.time&&!compact?(comfortable?11:ITEM_TIME_HEIGHT):0;
+  const durationHeight=item.duration&&comfortable?9:0;
   const titleLine=compact?7:comfortable?12:ITEM_TITLE_LINE_HEIGHT;
   const vertical=compact?1:comfortable?3:ITEM_VERTICAL_PADDING;
   return vertical*2+timeHeight+durationHeight+lines*titleLine+6;
@@ -139,14 +139,14 @@ export function CalendarWidget({ weeks, hasOlderWeeks=false, hasNewerWeeks=false
                       const showDetails=true;
                       return (
                         <FlexWidget key={item.id} style={{ width: 'match_parent', height: itemHeight(item,density), marginTop: 3, padding: 2, borderTopLeftRadius:item.multiDaySegment==='middle'||item.multiDaySegment==='end'?0:5, borderBottomLeftRadius:item.multiDaySegment==='middle'||item.multiDaySegment==='end'?0:5, borderTopRightRadius:item.multiDaySegment==='middle'||item.multiDaySegment==='start'?0:5, borderBottomRightRadius:item.multiDaySegment==='middle'||item.multiDaySegment==='start'?0:5, marginLeft:item.multiDaySegment==='middle'||item.multiDaySegment==='end'?-2:0, marginRight:item.multiDaySegment==='middle'||item.multiDaySegment==='start'?-2:0, borderWidth: 1, borderColor: borderColor as any, backgroundColor: item.sourceColor, flexDirection: 'column' }} clickAction="OPEN_URI" clickActionData={{ uri: `flowos://calendar?widgetAction=manage&id=${encodeURIComponent(item.id)}` }} accessibilityLabel={`Gestisci ${item.title}`}>
-                          {showDetails&&item.kind ? <TextWidget text={item.kind.toUpperCase()} style={{fontSize:4,lineHeight:6,fontWeight:'bold',color:textColor as any}}/> : null}
-                          {showDetails&&item.time ? <TextWidget text={density==='balanced'?item.time.split(' - ')[0]:item.time} style={{ fontSize: density==='compact'?4:density==='comfortable'?6:5, lineHeight: density==='compact'?7:density==='comfortable'?11:ITEM_TIME_HEIGHT, fontWeight: 'bold', color: textColor as any }} /> : null}
-                          {showDetails&&density!=='balanced'&&item.duration ? <TextWidget text={item.duration} style={{ fontSize: 6, lineHeight: 9, color: textColor as any }} /> : null}
+                          {showDetails&&item.kind ? <TextWidget text={item.kind.toUpperCase()} style={{fontSize:4,lineHeight:6,fontWeight:'bold',color:item.greyed?'#858B96':textColor as any}}/> : null}
+                          {showDetails&&density!=='compact'&&item.time ? <TextWidget text={item.time} style={{ fontSize: density==='comfortable'?6:5, lineHeight: density==='comfortable'?11:ITEM_TIME_HEIGHT, fontWeight: 'bold', color: item.greyed?'#858B96':textColor as any }} /> : null}
+                          {showDetails&&density==='comfortable'&&item.duration ? <TextWidget text={item.duration} style={{ fontSize: 6, lineHeight: 9, color: item.greyed?'#858B96':textColor as any }} /> : null}
                           {showDetails?<FlexWidget style={{ flex:1, flexDirection:'row', alignItems:'flex-start' }}>
-                            {item.priority ? <TextWidget text={String(item.priority)} style={{ width:8, fontSize: density==='compact'?4:density==='comfortable'?6:5, lineHeight: density==='compact'?7:density==='comfortable'?12:ITEM_TITLE_LINE_HEIGHT, fontWeight: 'bold', color: PRIMARY }} /> : null}
+                            {item.priority ? <TextWidget text={String(item.priority)} style={{ width:8, fontSize: density==='compact'?4:density==='comfortable'?6:5, lineHeight: density==='compact'?7:density==='comfortable'?12:ITEM_TITLE_LINE_HEIGHT, fontWeight: 'bold', color: item.greyed?'#858B96':PRIMARY }} /> : null}
                             <FlexWidget style={{ flex:1, flexDirection:'column' }}>
                               {lines.map((line, index) => (
-                                <TextWidget key={`${item.id}-line-${index}`} text={line} style={{ fontSize: 5, lineHeight: ITEM_TITLE_LINE_HEIGHT, fontWeight: 'bold', color: textColor as any }} />
+                                <TextWidget key={`${item.id}-line-${index}`} text={line} style={{ fontSize: 5, lineHeight: ITEM_TITLE_LINE_HEIGHT, fontWeight: 'bold', color: item.greyed?'#858B96':textColor as any }} />
                               ))}
                             </FlexWidget>
                           </FlexWidget>:null}

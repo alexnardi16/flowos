@@ -28,7 +28,7 @@ function formatItemTime(item:Commitment,language:Language='it'){
   const end=new Date(start.getTime()+item.durationMinutes*60000);
   return `${startText} - ${end.toLocaleTimeString(localeForLanguage(language),{hour:'2-digit',minute:'2-digit'})}`;
 }
-export function buildCalendarWidgetData(commitments:Commitment[],syncEndDate:Date,now:Date=new Date(),calendarNames?:Map<string,string>,language:Language='it',showCompletedEvents=true,showCompletedTasks=false):CalendarWidgetData{
+export function buildCalendarWidgetData(commitments:Commitment[],syncEndDate:Date,now:Date=new Date(),calendarNames?:Map<string,string>,language:Language='it',showCompletedEvents=true,showCompletedTasks=false,greyCompletedEvents=false,greyCompletedTasks=false):CalendarWidgetData{
   const strings=widgetStrings(language);
   const sourceColors=buildActivitySourceColors(commitments);
   const byDate=new Map<string,Commitment[]>();
@@ -73,8 +73,9 @@ export function buildCalendarWidgetData(commitments:Commitment[],syncEndDate:Dat
         title:item.title,
         kind:item.kind==='event'?strings.event:strings.task,
         time:formatItemTime(item,language),
-        duration:item.kind==='task'&&!item.allDay?`${({it:'Durata',en:'Duration',fr:'Durée',es:'Duración'} as const)[language]}: ${formatDurationLabel(item)}`:undefined,
-        sourceColor:activitySourceColor(item,sourceColors),
+        duration:!item.allDay?`${({it:'Durata',en:'Duration',fr:'Durée',es:'Duración'} as const)[language]}: ${formatDurationLabel(item)}`:undefined,
+        greyed:item.status==='done'&&(item.kind==='task'?greyCompletedTasks:greyCompletedEvents),
+        sourceColor:item.status==='done'&&(item.kind==='task'?greyCompletedTasks:greyCompletedEvents)?'#E5E7EB':activitySourceColor(item,sourceColors),
         priority:item.kind==='task'?item.priority:undefined,
         multiDaySegment:multiDaySegment(item,day)
       }));

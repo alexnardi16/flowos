@@ -37,7 +37,7 @@ function formatItemTime(item:Commitment,language:import('@/lib/i18n').Language,i
   return `${startText} - ${end.toLocaleTimeString(localeForLanguage(language),{hour:'2-digit',minute:'2-digit'})}`;
 }
 function monthLabelForWeek(week:Date[],weekIndex:number,months:string[]){const firstDay=week.find(day=>day.getDate()===1);if(firstDay)return `${months[firstDay.getMonth()]} ${firstDay.getFullYear()}`;if(weekIndex===0&&week[0])return `${months[week[0].getMonth()]} ${week[0].getFullYear()}`;return '';}
-function sourceStyle(item:Commitment,sourceColors:Map<string,string>){return {backgroundColor:activitySourceColor(item,sourceColors),borderColor:item.googleCalendarId||item.googleTaskListId?'#D9DDE7':'#E0E2E8'};}
+function sourceStyle(item:Commitment,sourceColors:Map<string,string>,greyCompleted=false){const greyed=item.status==='done'&&greyCompleted;return {backgroundColor:greyed?'#E5E7EB':activitySourceColor(item,sourceColors),borderColor:greyed?'#D1D5DB':item.googleCalendarId||item.googleTaskListId?'#D9DDE7':'#E0E2E8'};}
 
 export default function Calendar(){
   const { language } = useLanguage();
@@ -48,6 +48,8 @@ export default function Calendar(){
   const[showCompletedCalendarEvents,setShowCompletedCalendarEvents]=useState(true);
   const[showCompletedCalendarTasks,setShowCompletedCalendarTasks]=useState(false);
   const[calendarDensity,setCalendarDensity]=useState<'comfortable'|'balanced'|'compact'>('balanced');
+  const[greyCompletedCalendarTasks,setGreyCompletedCalendarTasks]=useState(false);
+  const[greyCompletedCalendarEvents,setGreyCompletedCalendarEvents]=useState(false);
   const params=useLocalSearchParams<{widgetAction?:string;date?:string;id?:string}>();
   const scrollRef=useRef<import('react-native').ScrollView|null>(null);
   const weekOffsets=useRef(new Map<number,number>());
@@ -55,7 +57,7 @@ export default function Calendar(){
   const hasCalendarFocused=useRef(false);
 
   useEffect(()=>{void getGoogleWorkspaceStatus().then(setGoogle).catch(()=>setGoogle(null));},[]);
-  useFocusEffect(useCallback(()=>{let active=true;void getWidgetAppearance().then(value=>{if(active){setShowCompletedCalendarEvents(value.showCompletedCalendarEvents);setShowCompletedCalendarTasks(value.showCompletedCalendarTasks);setCalendarDensity(value.density);}});return()=>{active=false;};},[]));
+  useFocusEffect(useCallback(()=>{let active=true;void getWidgetAppearance().then(value=>{if(active){setShowCompletedCalendarEvents(value.showCompletedCalendarEvents);setShowCompletedCalendarTasks(value.showCompletedCalendarTasks);setCalendarDensity(value.density);setGreyCompletedCalendarTasks(value.greyCompletedCalendarTasks);setGreyCompletedCalendarEvents(value.greyCompletedCalendarEvents);}});return()=>{active=false;};},[]));
   useEffect(()=>{const action=typeof params.widgetAction==='string'?params.widgetAction:undefined;const id=typeof params.id==='string'?params.id:null;if(action==='sync')void syncWithGoogle();if(action==='manage'&&id) setManageId(id);},[params.widgetAction,params.id,syncWithGoogle]);
 
   const weeks=useMemo(()=>{
@@ -122,12 +124,12 @@ export default function Calendar(){
                 <Text style={[styles.dayNumber,today&&styles.todayText]}>{date.getDate()}</Text>
               </View>
               <View style={styles.dayActivities}>
-                {items.map(item=>{const segment=multiDaySegment(item,date);return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Gestisci')}: ${item.title}`} onPress={()=>setManageId(item.id)} style={({pressed})=>[styles.item,sourceStyle(item,sourceColors),segment==='start'&&styles.multiDayStart,segment==='middle'&&styles.multiDayMiddle,segment==='end'&&styles.multiDayEnd,pressed&&styles.itemPressed]}>
+                {items.map(item=>{const segment=multiDaySegment(item,date);return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${t('Gestisci')}: ${item.title}`} onPress={()=>setManageId(item.id)} style={({pressed})=>[styles.item,sourceStyle(item,sourceColors,item.kind==='task'?greyCompletedCalendarTasks:greyCompletedCalendarEvents),segment==='start'&&styles.multiDayStart,segment==='middle'&&styles.multiDayMiddle,segment==='end'&&styles.multiDayEnd,pressed&&styles.itemPressed]}>
                   {<>
-                  {formatItemTime(item,language,calendarDensity!=='balanced') ? <Text style={styles.itemTime}>{formatItemTime(item,language,calendarDensity!=='balanced')}</Text> : null}
-                  {calendarDensity!=='balanced'&&item.kind==='task'&&!item.allDay?<Text style={styles.itemDuration}>{t('Durata')}: {formatDurationLabel(item)}</Text>:null}
-                  <View style={styles.itemTitleRow}>{item.kind==='task'&&item.priority ? <Text style={styles.itemPriority}>{item.priority}</Text> : null}<Ionicons name={item.kind==='event'?'calendar-outline':'checkbox-outline'} size={8} color={palette.primary}/><Text style={styles.itemTitle}>{item.title}</Text></View>
-                  {item.location?<View style={styles.itemTitleRow}><Ionicons name="location-outline" size={8} color={palette.muted}/><Text style={styles.itemMeta}>{item.location}</Text></View>:null}
+                  {calendarDensity!=='compact'&&formatItemTime(item,language,true) ? <Text style={[styles.itemTime,item.status==='done'&&(item.kind==='task'?greyCompletedCalendarTasks:greyCompletedCalendarEvents)&&styles.itemTextCompletedGrayed]}>{formatItemTime(item,language,true)}</Text> : null}
+                  {calendarDensity==='comfortable'&&!item.allDay?<Text style={[styles.itemDuration,item.status==='done'&&(item.kind==='task'?greyCompletedCalendarTasks:greyCompletedCalendarEvents)&&styles.itemTextCompletedGrayed]}>{t('Durata')}: {formatDurationLabel(item)}</Text>:null}
+                  <View style={styles.itemTitleRow}>{item.kind==='task'&&item.priority ? <Text style={[styles.itemPriority,item.status==='done'&&greyCompletedCalendarTasks&&styles.itemTextCompletedGrayed]}>{item.priority}</Text> : null}<Ionicons name={item.kind==='event'?'calendar-outline':'checkbox-outline'} size={8} color={item.status==='done'&&(item.kind==='task'?greyCompletedCalendarTasks:greyCompletedCalendarEvents)?'#858B96':palette.primary}/><Text style={[styles.itemTitle,item.status==='done'&&(item.kind==='task'?greyCompletedCalendarTasks:greyCompletedCalendarEvents)&&styles.itemTextCompletedGrayed]}>{item.title}</Text></View>
+                  {item.location?<View style={styles.itemTitleRow}><Ionicons name="location-outline" size={8} color={palette.muted}/><Text style={[styles.itemMeta,item.status==='done'&&(item.kind==='task'?greyCompletedCalendarTasks:greyCompletedCalendarEvents)&&styles.itemTextCompletedGrayed]}>{item.location}</Text></View>:null}
                   </>}
                 </Pressable>;})}
               </View>
@@ -190,7 +192,7 @@ const styles=StyleSheet.create({
   todayText:{color:palette.primary},
   dayActivities:{gap:2,paddingTop:3},
   item:{borderRadius:5,padding:2,borderWidth:1,gap:0},multiDayStart:{borderTopRightRadius:0,borderBottomRightRadius:0,marginRight:-2},multiDayMiddle:{borderRadius:0,marginHorizontal:-2},multiDayEnd:{borderTopLeftRadius:0,borderBottomLeftRadius:0,marginLeft:-2},
-  itemTime:{fontSize:5,lineHeight:8,fontWeight:'700',color:palette.muted},itemDuration:{fontSize:5,lineHeight:7,fontWeight:'600',color:palette.muted},
+  itemTime:{fontSize:5,lineHeight:8,fontWeight:'700',color:palette.muted},itemDuration:{fontSize:5,lineHeight:7,fontWeight:'600',color:palette.muted},itemTextCompletedGrayed:{color:'#858B96'},
   overdueTag:{fontSize:5,lineHeight:7,fontWeight:'700',color:palette.warning},
   itemTitleRow:{flexDirection:'row',alignItems:'flex-start',gap:2,minWidth:0},itemPriority:{fontSize:5,lineHeight:7,fontWeight:'700',color:palette.primary},itemTitle:{flex:1,minWidth:0,flexShrink:1,fontSize:6,lineHeight:8,fontWeight:'700',color:palette.ink},
   itemMeta:{fontSize:6,lineHeight:8,color:palette.muted},
