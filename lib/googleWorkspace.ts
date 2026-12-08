@@ -73,6 +73,8 @@ export async function syncGoogleRemote(){
 }export async function syncGoogleTasksIncremental(){if(syncInFlight){recordDiagnostic('google-tasks-background-sync-skipped-full-sync-in-flight');return null;}if(taskIncrementalInFlight)return taskIncrementalInFlight;taskIncrementalInFlight=invoke({action:'sync-tasks-incremental'}).finally(()=>{taskIncrementalInFlight=null;});return taskIncrementalInFlight;}
 export async function saveGoogleAppDataBackup(backup:unknown){return invoke({action:'settings-backup-save',backup},0);}
 export async function loadGoogleAppDataBackup():Promise<unknown>{const result=await invoke({action:'settings-backup-load'},0);return result?.backup;}
+export async function saveGoogleMemoryBackup(backup:unknown){return invoke({action:'memory-backup-save',backup},0);}
+export async function loadGoogleMemoryBackup():Promise<{backup:unknown;modifiedTime:string|null}>{const result=await invoke({action:'memory-backup-load'},0);return {backup:result?.backup,modifiedTime:result?.modifiedTime??null};}
 export async function disconnectGoogleWorkspace(){return invoke({action:'disconnect'});}export async function setSyncRange(startDate:string|null,endDate:string|null){return invoke({action:'set-sync-range',startDate,endDate});}export function friendlyCalendarName(name:string,ownEmail?:string|null,language:Language=getCurrentLanguage()){
 
   const normalized=name.trim().toLowerCase();
