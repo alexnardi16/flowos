@@ -165,7 +165,7 @@ Deno.serve(async(req)=>{if(req.method==="OPTIONS")return new Response("ok",{head
   if(!backup||typeof backup!=="object"||backup.userId!==userId)return json({error:"Backup non valido o appartenente a un altro account FlowOS."},400);
    if(action==="memory-backup-save"&&(backup.version!==1||!backup.state||typeof backup.state!=="object"||!Array.isArray(backup.state.records)||!Array.isArray(backup.state.reflections)))return json({error:"Backup Memoria non valido."},400);
   const serialized=JSON.stringify(backup);
-  if(serialized.length>100000)return json({error:"Il backup supera la dimensione massima consentita."},413);
+  if(serialized.length>(action==="memory-backup-save"?2000000:100000))return json({error:"Il backup supera la dimensione massima consentita."},413);
   let fileId=existing?.id;
   if(!fileId){
     const created:any=await gfetch("https://www.googleapis.com/drive/v3/files?fields=id",token.access_token,{method:"POST",body:JSON.stringify({name:backupFileName,mimeType:"application/json",parents:["appDataFolder"]})});
