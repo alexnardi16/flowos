@@ -152,21 +152,23 @@ Deno.serve(async(req)=>{if(req.method==="OPTIONS")return new Response("ok",{head
   const token=await tokenFor(userId);
   const DRIVE_APPDATA_SCOPE="https://www.googleapis.com/auth/drive.appdata";
   if(!token.scopes?.includes(DRIVE_APPDATA_SCOPE))return json({error:"Permesso Google Drive mancante. Premi «Aggiorna autorizzazioni Google» e completa nuovamente l'accesso a Google."},403);
-  const query=new URLSearchParams({spaces:"appDataFolder",q:"name='flowos-settings-backup.json' and 'appDataFolder' in parents and trashed=false",fields:"files(id,name,modifiedTime)",pageSize:"5"});
+  const backupFileName=action.startsWith("memory-")?"flowos-memory-backup.json":"flowos-settings-backup.json";
+   const query=new URLSearchParams({spaces:"appDataFolder",q:"name='"+backupFileName+"' and 'appDataFolder' in parents and trashed=false",fields:"files(id,name,modifiedTime)",pageSize:"5"});
   const listed:any=await gfetch("https://www.googleapis.com/drive/v3/files?"+query.toString(),token.access_token);
   const existing=Array.isArray(listed?.files)?listed.files[0]:null;
-  if(action==="settings-backup-load"){
+  if(action==="settings-backup-load"||action==="memory-backup-load"){
     if(!existing?.id)return json({error:"Nessun backup trovato nel tuo account Google Drive."},404);
     const backup=await gfetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(existing.id)+"?alt=media",token.access_token);
     return json({ok:true,backup,modifiedTime:existing.modifiedTime??null});
   }
   const backup=body.backup;
   if(!backup||typeof backup!=="object"||backup.userId!==userId)return json({error:"Backup non valido o appartenente a un altro account FlowOS."},400);
+   if(action==="memory-backup-save"&&(backup.version!==1||!backup.state||typeof backup.state!=="object"||!Array.isArray(backup.state.records)||!Array.isArray(backup.state.reflections)))return json({error:"Backup Memoria non valido."},400);
   const serialized=JSON.stringify(backup);
   if(serialized.length>100000)return json({error:"Il backup supera la dimensione massima consentita."},413);
   let fileId=existing?.id;
   if(!fileId){
-    const created:any=await gfetch("https://www.googleapis.com/drive/v3/files?fields=id",token.access_token,{method:"POST",body:JSON.stringify({name:"flowos-settings-backup.json",mimeType:"application/json",parents:["appDataFolder"]})});
+    const created:any=await gfetch("https://www.googleapis.com/drive/v3/files?fields=id",token.access_token,{method:"POST",body:JSON.stringify({name:backupFileName,mimeType:"application/json",parents:["appDataFolder"]})});
     fileId=created?.id;
   }
   if(!fileId)throw new Error("Google Drive non ha restituito l'identificativo del backup.");
