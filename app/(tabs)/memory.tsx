@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
-import {Alert,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {AppState,Alert,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {palette} from '@/components/ui';
 import {useLanguage} from '@/lib/i18n';
@@ -15,6 +15,7 @@ es:{title:'Memoria',subtitle:'Entrena el recuerdo de personas, conversaciones y 
 export default function MemoryScreen(){const {language}=useLanguage(),c=copy[language];const [state,setState]=useState<MemoryState>({records:[],reflections:[],promptHistory:{}}),[session,setSession]=useState<MemorySession>(new Date().getHours()<15?'morning':'evening'),[answers,setAnswers]=useState<Record<string,string>>({}),[subject,setSubject]=useState(''),[detail,setDetail]=useState(''),[times,setTimes]=useState<MemoryReminderTimes>({morning:{hour:8,minute:0},evening:{hour:21,minute:30}}),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[backupBusy,setBackupBusy]=useState(false),[remoteNewer,setRemoteNewer]=useState(false);
 const prompts=useMemo(()=>buildMemoryPrompts(session,new Date(),state.promptHistory),[session,state.promptHistory]),due=useMemo(()=>getDueMemoryRecords(state.records),[state.records]);
 useEffect(()=>{let active=true;void Promise.all([loadMemoryState(),getMemoryReminderTimes()]).then(async([loaded,stored])=>{if(!active)return;setState(loaded);setTimes(stored);const backup=await checkMemoryBackup(loaded);if(!active)return;setRemoteNewer(backup.remoteNewer);if(backup.remoteNewer)setNotice(c.backupNewer);else if(backup.error)setNotice(backup.error);else await flushPendingMemoryBackup(loaded);const ok=await scheduleMemoryReminders(stored);if(!ok)setNotice(c.permissionHelp);}).catch(()=>setNotice(c.permissionHelp));return()=>{active=false;};},[]);
+useEffect(()=>{const sub=AppState.addEventListener('change',status=>{if(status==='active')void flushPendingMemoryBackup(state);});return()=>sub.remove();},[state]);
 const save=async()=>{setBusy(true);try{setState(await saveMemoryReflection(session,answers));setNotice(c.saved);}catch(e){setNotice(e instanceof Error?e.message:'Error');}finally{setBusy(false);}};
 const add=async()=>{try{setState(await addMemoryRecord(subject,detail));setSubject('');setDetail('');setNotice(c.saved);}catch(e){setNotice(e instanceof Error?e.message:'Error');}};
 const reviewed=async(id:string)=>setState(await markMemoryReviewed(id));
