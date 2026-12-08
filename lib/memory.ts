@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { queueMemoryBackup } from './memoryBackup';
 export type MemorySession='morning'|'evening';
 export type MemoryRecord={id:string;subject:string;content:string;createdAt:string;nextReviewAt:string;reviewCount:number;lastReviewedAt?:string};
 export type MemoryReflection={dateKey:string;session:MemorySession;answers:Record<string,string>;savedAt:string};
-export type MemoryState={records:MemoryRecord[];reflections:MemoryReflection[];promptHistory:Record<string,string[]>};
+export type MemoryState={records:MemoryRecord[];reflections:MemoryReflection[];promptHistory:Record<string,string[]>;updatedAt?:string};
 const KEY='flowos:memory:v1',DAY=86400000,INTERVALS=[1,3,7,14,30,90,180,365];
 const MORNING=[
 {id:'yesterday-people',category:'recent',question:'Chi hai incontrato o sentito ieri? Quale dettaglio della sua vita vorresti ricordare?'},
@@ -23,7 +24,7 @@ const EVENING=[
 export const emptyMemoryState=():MemoryState=>({records:[],reflections:[],promptHistory:{}});
 export function dateKey(date=new Date()){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');}
 export async function loadMemoryState():Promise<MemoryState>{try{const raw=await AsyncStorage.getItem(KEY);if(!raw)return emptyMemoryState();const v=JSON.parse(raw) as Partial<MemoryState>;return {records:Array.isArray(v.records)?v.records:[],reflections:Array.isArray(v.reflections)?v.reflections:[],promptHistory:v.promptHistory&&typeof v.promptHistory==='object'?v.promptHistory:{}};}catch{return emptyMemoryState();}}
-async function persist(s:MemoryState){await AsyncStorage.setItem(KEY,JSON.stringify(s));}
+async function persist(s:MemoryState){const next={...s,updatedAt:new Date().toISOString()};await AsyncStorage.setItem(KEY,JSON.stringify(next));queueMemoryBackup(next);}
 export function buildMemoryPrompts(session:MemorySession,date=new Date(),history:Record<string,string[]>={}){const key=dateKey(date),pool=session==='morning'?MORNING:EVENING,recent=Object.entries(history).filter(([d])=>d<key).sort(([a],[b])=>b.localeCompare(a)).slice(0,7).flatMap(([,ids])=>ids),seen=new Set(recent),offset=Math.floor(date.getTime()/DAY)%pool.length,ordered=[...pool].sort((a,b)=>((pool.indexOf(a)-offset+pool.length)%pool.length)-((pool.indexOf(b)-offset+pool.length)%pool.length)),first=ordered.find(x=>x.category==='recent'&&!seen.has(x.id))??ordered.find(x=>x.category==='recent')!,past=ordered.find(x=>x.category==='past'&&!seen.has(x.id))??ordered.find(x=>x.category==='past')!,third=ordered.find(x=>x.id!==first.id&&x.id!==past.id&&!seen.has(x.id))??ordered.find(x=>x.id!==first.id&&x.id!==past.id)!;return [first,past,third].map(x=>({id:x.id,question:x.question,category:x.category}));}
 export function getDueMemoryRecords(records:MemoryRecord[],now=new Date(),limit=3){const due=records.filter(x=>new Date(x.nextReviewAt).getTime()<=now.getTime()).sort((a,b)=>a.nextReviewAt.localeCompare(b.nextReviewAt)),subjects=new Set<string>();return due.filter(x=>{const k=x.subject.trim().toLocaleLowerCase();if(subjects.has(k))return false;subjects.add(k);return true;}).slice(0,limit);}
 export async function saveMemoryReflection(session:MemorySession,answers:Record<string,string>,date=new Date()){const s=await loadMemoryState(),key=dateKey(date),r:MemoryReflection={dateKey:key,session,answers,savedAt:new Date().toISOString()},reflections=[...s.reflections.filter(x=>!(x.dateKey===key&&x.session===session)),r].slice(-180),ids=buildMemoryPrompts(session,date,s.promptHistory).map(x=>x.id),next={...s,reflections,promptHistory:{...s.promptHistory,[key]:[...new Set([...(s.promptHistory[key]??[]),...ids])]}};await persist(next);return next;}
