@@ -575,35 +575,6 @@ export async function scheduleMemoryReminders(times?: MemoryReminderTimes): Prom
       matchingPresented: presented.some((item) => item.request.identifier === identifier),
     });
 
-    // A scheduled notification should become a presented notification at its
-    // trigger time and remain in Android's notification drawer. These probes
-    // make an actual removal distinguishable from a heads-up banner timeout.
-    for (const delayMs of [3000, 10000, 30000]) {
-      setTimeout(() => {
-        void (async () => {
-          try {
-            const current = await Notifications.getPresentedNotificationsAsync();
-            const matching = current.find((item) => item.request.identifier === identifier);
-            await logNotificationEvent('memory-reminder-presence-probe', {
-              session,
-              source,
-              identifier,
-              delayMs,
-              present: Boolean(matching),
-              presentedCount: current.length,
-              title: matching?.request.content.title ?? null,
-              sticky: (matching?.request.content as unknown as { sticky?: boolean } | undefined)?.sticky ?? null,
-              autoDismiss: (matching?.request.content as unknown as { autoDismiss?: boolean } | undefined)?.autoDismiss ?? null,
-              platform: Platform.OS,
-            }, matching ? 'info' : 'warn');
-          } catch (error) {
-            await logNotificationEvent('memory-reminder-presence-probe-failed', {
-              session, source, identifier, delayMs, error,
-            }, 'warn');
-          }
-        })();
-      }, delayMs);
-    }
   }
 
   return true;
