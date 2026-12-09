@@ -482,5 +482,130 @@ const MEMORY_REMINDER_CHANNEL='flowos-memory-reminders-v1';
 async function ensureMemoryReminderChannel(){if(Platform.OS!=='android')return;const language=await getLanguage();await Notifications.setNotificationChannelAsync(MEMORY_REMINDER_CHANNEL,{name:({it:'Promemoria Memoria',en:'Memory reminders',fr:'Rappels mémoire',es:'Recordatorios de memoria'} as const)[language],importance:Notifications.AndroidImportance.HIGH,enableVibrate:false});}
 export type MemoryReminderTimes={morning:{hour:number;minute:number};evening:{hour:number;minute:number}};
 export async function getMemoryReminderTimes():Promise<MemoryReminderTimes>{const read=async(key:string,fallback:{hour:number;minute:number})=>{try{const raw=await AsyncStorage.getItem(key);if(!raw)return fallback;const v=JSON.parse(raw);if(Number.isInteger(v.hour)&&v.hour>=0&&v.hour<=23&&Number.isInteger(v.minute)&&v.minute>=0&&v.minute<=59)return {hour:v.hour,minute:v.minute};}catch{}return fallback;};return {morning:await read(MEMORY_MORNING_TIME_KEY,{hour:8,minute:0}),evening:await read(MEMORY_EVENING_TIME_KEY,{hour:21,minute:30})};}
-export async function scheduleMemoryReminders(times?:MemoryReminderTimes):Promise<boolean>{if(!NOTIFICATIONS_SUPPORTED_HERE)return false;if(!await requestNotificationPermission())return false;await ensureMemoryReminderChannel();const selected=times??await getMemoryReminderTimes(),language=await getLanguage(),copy={it:{mt:'Memoria · Richiamo mattutino',mb:'Ricorda ieri e recupera un ricordo passato.',et:'Memoria · Riflessione serale',eb:'Ripercorri la giornata e scegli i dettagli da conservare.'},en:{mt:'Memory · Morning recall',mb:'Recall yesterday and revisit a past memory.',et:'Memory · Evening reflection',eb:'Review your day and choose details to keep.'},fr:{mt:'Mémoire · Rappel du matin',mb:'Rappelle-toi hier et retrouve un souvenir passé.',et:'Mémoire · Réflexion du soir',eb:'Reviens sur ta journée et choisis les détails à garder.'},es:{mt:'Memoria · Recuerdo matutino',mb:'Recuerda ayer y recupera un recuerdo pasado.',et:'Memoria · Reflexión nocturna',eb:'Repasa el día y elige los detalles que quieres conservar.'}}[language];for(const session of ['morning','evening'] as const){const source='memory-reminder-'+session;await cancelScheduledNotificationsBySource([source]);const time=selected[session],identifier=await Notifications.scheduleNotificationAsync({content:{title:session==='morning'?copy.mt:copy.et,body:session==='morning'?copy.mb:copy.eb,sticky:Platform.OS==='android',autoDismiss:false,priority:Platform.OS==='android'?Notifications.AndroidNotificationPriority.MAX:undefined,data:{source,session,destination:'memory'}},trigger:{type:Notifications.SchedulableTriggerInputTypes.DAILY,hour:time.hour,minute:time.minute,...(Platform.OS==='android'?{channelId:MEMORY_REMINDER_CHANNEL}:null)}});await logNotificationEvent('memory-reminder-scheduled',{session,identifier,hour:time.hour,minute:time.minute});}return true;}
+export async function scheduleMemoryReminders(times?: MemoryReminderTimes): Promise<boolean> {
+  if (!NOTIFICATIONS_SUPPORTED_HERE) return false;
+  if (!await requestNotificationPermission()) return false;
+
+  await ensureMemoryReminderChannel();
+  const selected = times ?? await getMemoryReminderTimes();
+  const language = await getLanguage();
+  const copy = {
+    it: {
+      mt: 'Memoria · Richiamo mattutino',
+      mb: 'Ricorda ieri e recupera un ricordo passato.',
+      et: 'Memoria · Riflessione serale',
+      eb: 'Ripercorri la giornata e scegli i dettagli da conservare.',
+    },
+    en: {
+      mt: 'Memory · Morning recall',
+      mb: 'Recall yesterday and revisit a past memory.',
+      et: 'Memory · Evening reflection',
+      eb: 'Review your day and choose details to keep.',
+    },
+    fr: {
+      mt: 'Mémoire · Rappel du matin',
+      mb: 'Rappelle-toi hier et retrouve un souvenir passé.',
+      et: 'Mémoire · Réflexion du soir',
+      eb: 'Reviens sur ta journée et choisis les détails à garder.',
+    },
+    es: {
+      mt: 'Memoria · Recuerdo matutino',
+      mb: 'Recuerda ayer y recupera un recuerdo pasado.',
+      et: 'Memoria · Reflexión nocturna',
+      eb: 'Repasa el día y elige los detalles que quieres conservar.',
+    },
+  }[language];
+
+  const channel = Platform.OS === 'android'
+    ? await Notifications.getNotificationChannelAsync(MEMORY_REMINDER_CHANNEL).catch(() => null)
+    : null;
+  await logNotificationEvent('memory-reminder-channel-state', {
+    platform: Platform.OS,
+    channelId: MEMORY_REMINDER_CHANNEL,
+    channel: channel ? {
+      id: channel.id,
+      importance: channel.importance,
+      name: channel.name,
+      lockscreenVisibility: channel.lockscreenVisibility ?? null,
+      sound: channel.sound ?? null,
+      vibrationPattern: channel.vibrationPattern ?? null,
+    } : null,
+  });
+
+  for (const session of ['morning', 'evening'] as const) {
+    const source = 'memory-reminder-' + session;
+    await cancelScheduledNotificationsBySource([source]);
+    const time = selected[session];
+    const title = session === 'morning' ? copy.mt : copy.et;
+    const body = session === 'morning' ? copy.mb : copy.eb;
+    const identifier = await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        sticky: Platform.OS === 'android',
+        autoDismiss: false,
+        priority: Platform.OS === 'android' ? Notifications.AndroidNotificationPriority.MAX : undefined,
+        data: { source, session, destination: 'memory' },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
+        hour: time.hour,
+        minute: time.minute,
+        ...(Platform.OS === 'android' ? { channelId: MEMORY_REMINDER_CHANNEL } : null),
+      },
+    });
+
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const matchingScheduled = scheduled.find((item) => item.identifier === identifier);
+    const presented = await Notifications.getPresentedNotificationsAsync().catch(() => []);
+    await logNotificationEvent('memory-reminder-scheduled', {
+      session,
+      source,
+      identifier,
+      hour: time.hour,
+      minute: time.minute,
+      platform: Platform.OS,
+      sticky: Platform.OS === 'android',
+      autoDismiss: false,
+      channelId: MEMORY_REMINDER_CHANNEL,
+      scheduledCount: scheduled.length,
+      matchingScheduled: Boolean(matchingScheduled),
+      scheduledTrigger: matchingScheduled?.trigger ?? null,
+      presentedCount: presented.length,
+      matchingPresented: presented.some((item) => item.request.identifier === identifier),
+    });
+
+    // A scheduled notification should become a presented notification at its
+    // trigger time and remain in Android's notification drawer. These probes
+    // make an actual removal distinguishable from a heads-up banner timeout.
+    for (const delayMs of [3000, 10000, 30000]) {
+      setTimeout(() => {
+        void (async () => {
+          try {
+            const current = await Notifications.getPresentedNotificationsAsync();
+            const matching = current.find((item) => item.request.identifier === identifier);
+            await logNotificationEvent('memory-reminder-presence-probe', {
+              session,
+              source,
+              identifier,
+              delayMs,
+              present: Boolean(matching),
+              presentedCount: current.length,
+              title: matching?.request.content.title ?? null,
+              sticky: (matching?.request.content as unknown as { sticky?: boolean } | undefined)?.sticky ?? null,
+              autoDismiss: (matching?.request.content as unknown as { autoDismiss?: boolean } | undefined)?.autoDismiss ?? null,
+              platform: Platform.OS,
+            }, matching ? 'info' : 'warn');
+          } catch (error) {
+            await logNotificationEvent('memory-reminder-presence-probe-failed', {
+              session, source, identifier, delayMs, error,
+            }, 'warn');
+          }
+        })();
+      }, delayMs);
+    }
+  }
+
+  return true;
+}
 export async function setMemoryReminderTimes(times:MemoryReminderTimes):Promise<boolean>{for(const x of [times.morning,times.evening])if(!Number.isInteger(x.hour)||x.hour<0||x.hour>23||!Number.isInteger(x.minute)||x.minute<0||x.minute>59)throw new Error('Orario dei promemoria non valido.');await AsyncStorage.setItem(MEMORY_MORNING_TIME_KEY,JSON.stringify(times.morning));await AsyncStorage.setItem(MEMORY_EVENING_TIME_KEY,JSON.stringify(times.evening));return scheduleMemoryReminders(times);}
