@@ -54,7 +54,7 @@ assert.ok(memory.includes('Quali episodi vorresti conservare nella memoria'));
 assert.ok(memory.includes('Quali dettagli vorresti ricordare anche tra qualche anno'));
 assert.match(memoryScreen,/buildMemoryPrompts/);
 assert.match(notifications,/scheduleMemoryReminders/);
-assert.ok(notifications.includes("const source='memory-reminder-'+session"));
+assert.match(notifications,/const source\s*=\s*['"]memory-reminder-['"]\s*\+\s*session/);
 assert.ok(notifications.includes("['morning','evening'] as const"));
 assert.match(root,/memory-reminder-navigation/);
 console.log('memory feature regression tests passed');
