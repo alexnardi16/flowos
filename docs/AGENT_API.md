@@ -164,18 +164,25 @@ curl -s -X DELETE "$BASE/commitments/<id>?scope=flowos" \
 
 ## Limiti noti
 
-- **Push verso Google non immediato**: dopo una scrittura l'attività è
-  `sync_status='pending'`; la spinta a Google avviene al prossimo sync
-  dell'app o del worker, perché `google-workspace` `sync-push` richiede un
-  JWT utente e non è stato inventato nessun bypass. Estensione sicura
-  possibile: far accettare a `google-workspace` anche un token agente con
-  scope write, oppure un trigger `pg_net` come per l'auto-sync esistente.
-  Eccezione: `DELETE ?scope=google` elimina subito su Google usando i token
-  OAuth già salvati, come fa `google-delete-item`.
-- **Promemoria e notifiche**: i `reminders` vengono salvati su FlowOS;
-  le notifiche locali vengono (ri)pianificate dall'app quando riceve
-  l'aggiornamento realtime o alla prossima apertura. Se l'app resta chiusa
-  a lungo, un promemoria molto vicino potrebbe non suonare.
+- **Sync immediato dopo ogni scrittura**: create, patch, complete, reopen
+  e delete chiamano lato server `google-sync-worker` (azione interna
+  `push-pending`, chiave interna via vault, mai esposta all'agente). Il
+  worker prima spinge su Google Calendar/Tasks tutte le modifiche
+  `pending`/`error` dell'utente con destinazione Google (claim
+  `claim_flowos_google_push` anti-duplicati, `If-Match` sull'etag salvo
+  risoluzioni forzate), poi invia sempre una push silenziosa Expo
+  (`data.source='google-sync'`) così app, widget Today/Calendar e
+  promemoria si aggiornano in background senza aprire FlowOS. La risposta
+  API include `sync: {triggered, googlePushed, googleFailed,
+  phoneNotified, error?}` e l'attività riletta già sincronizzata. Se
+  Google o la push falliscono, la scrittura FlowOS resta valida,
+  `sync_status`/`sync_error` riflettono l'esito e il cron del worker
+  (ogni minuto) riprova i `pending` come fallback.
+- **Promemoria e notifiche**: i `reminders` vengono salvati su FlowOS e
+  la push silenziosa fa ripianificare le notifiche locali in background.
+  Su Android la consegna è best-effort: app force-stopped, batteria
+  restrittiva o rete assente possono ritardarla; realtime, cron e
+  prossima apertura restano i fallback.
 - **Ricorrenza eventi**: per gli eventi la regola è salvata come stringa
   RRULE in `ai_metadata` (come fa l'app) e l'API la restituisce come
   oggetto; l'espansione delle occorrenze resta quella di Google Calendar.

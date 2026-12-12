@@ -207,12 +207,12 @@ test('Google Tasks keeps its 10-second foreground poll without hydrating unchang
 });
 
 
-test('incremental change counts include local resolution pushes so FlowOS still hydrates their result',()=>{
+test('incremental change counts include local pending pushes so FlowOS still hydrates their result',()=>{
   const source=fs.readFileSync('supabase/functions/google-sync-worker/index.ts','utf8');
   const start=source.indexOf('async function syncUser(');
   const end=source.indexOf('\nDeno.serve',start);
   const body=source.slice(start,end);
-  assert.match(body,/const resolutionPushed=await pushResolutionPending\(userId\)/);
+  assert.match(body,/const pushResult=await pushPending\(userId\)/);
   assert.match(body,/return changed\+resolutionPushed/);
 });
 
@@ -226,4 +226,17 @@ test('Google Tasks incremental sync preserves FlowOS timed-task duration and clo
   assert.match(source,/duration_minutes:preserveFlowOsTaskTiming\?found\.duration_minutes:row\.duration_minutes/);
   assert.match(workspace,/preserveFlowOsTaskTiming=found\?\.kind==="task"&&row\.kind==="task"/);
   assert.match(workspace,/deadline_at:preserveFlowOsTaskTiming\?preserveTaskDeadlineDate/);
+});
+
+
+test('agent writes push pending Google changes, then wake the phone',()=>{
+  const worker=fs.readFileSync('supabase/functions/google-sync-worker/index.ts','utf8');
+  assert.match(worker,/body\.action==="push-pending"/);
+  assert.match(worker,/pushPending\(requestedUserId,\{includeError:true\}\)/);
+  assert.match(worker,/notified=await sendPush\(requestedUserId\)/);
+  assert.match(worker,/claim_flowos_google_push/);
+  const agent=fs.readFileSync('supabase/functions/agent-api/index.ts','utf8');
+  assert.match(agent,/action: 'push-pending', userId/);
+  assert.match(agent,/x-flowos-internal-key/);
+  assert.match(agent,/syncAndReload/);
 });

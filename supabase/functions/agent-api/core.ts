@@ -631,3 +631,34 @@ export function nextOccurrence(
     resolutionPending: false,
   };
 }
+
+export interface SyncTriggerResult {
+  triggered: boolean;
+  googlePushed: number;
+  googleFailed: number;
+  phoneNotified: number;
+  error?: string;
+}
+
+/** Normalize the google-sync-worker push-pending reply for API responses.
+ * A failed trigger never fails the FlowOS write that already happened. */
+export function summarizeSyncTrigger(status: number, payload: unknown): SyncTriggerResult {
+  const body = (payload && typeof payload === 'object' && !Array.isArray(payload))
+    ? payload as Record<string, unknown> : {};
+  const num = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  if (status < 200 || status >= 300 || body.ok !== true) {
+    const message = typeof body.error === 'string' && body.error
+      ? body.error : `google-sync-worker replied HTTP ${status}`;
+    return { triggered: false, googlePushed: 0, googleFailed: 0, phoneNotified: 0, error: message };
+  }
+  const googleError = typeof body.googleError === 'string' && body.googleError ? body.googleError : undefined;
+  const notifyError = typeof body.notifyError === 'string' && body.notifyError ? body.notifyError : undefined;
+  const error = [googleError, notifyError].filter(Boolean).join(' — ') || undefined;
+  return {
+    triggered: true,
+    googlePushed: num(body.googlePushed),
+    googleFailed: num(body.googleFailed),
+    phoneNotified: num(body.phoneNotified),
+    ...(error ? { error } : {}),
+  };
+}

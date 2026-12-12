@@ -189,3 +189,23 @@ test('timing rule: time means timed 60 minutes, date only means all-day 1440', (
   assert.equal(explicit.allDay, false);
   assert.equal(explicit.durationMinutes, 45);
 });
+
+test('sync trigger summary reports Google push and phone notification', () => {
+  assert.deepEqual(
+    core.summarizeSyncTrigger(200, { ok: true, googlePushed: 2, googleFailed: 0, phoneNotified: 1 }),
+    { triggered: true, googlePushed: 2, googleFailed: 0, phoneNotified: 1 },
+  );
+  const partial = core.summarizeSyncTrigger(200,
+    { ok: true, googlePushed: 0, googleFailed: 1, phoneNotified: 1, googleError: 'boom' });
+  assert.equal(partial.triggered, true);
+  assert.equal(partial.googleFailed, 1);
+  assert.equal(partial.phoneNotified, 1);
+  assert.match(partial.error, /boom/);
+});
+
+test('sync trigger summary never throws on worker failure', () => {
+  const failed = core.summarizeSyncTrigger(500, { error: 'Unauthorized' });
+  assert.equal(failed.triggered, false);
+  assert.match(failed.error, /Unauthorized/);
+  assert.equal(core.summarizeSyncTrigger(404, null).triggered, false);
+});

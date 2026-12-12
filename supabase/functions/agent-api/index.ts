@@ -3,7 +3,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.57.4';
 import {
   ApiError, applyCreateDefaults, CAPTURE_DEFAULTS, fromRow, hasScope,
   isAgentTokenFormat, isUuid, mergePatch,
-  nextOccurrence, parseListQuery, sha256Hex, TIMING_RULES, toRow, validateCommitment,
+  nextOccurrence, parseListQuery, sha256Hex, summarizeSyncTrigger, TIMING_RULES, toRow,
+  validateCommitment,
   type AgentScope, type CommitmentRow,
 } from './core.ts';
 
@@ -107,6 +108,46 @@ async function saveRow(row: CommitmentRow, userId: string): Promise<CommitmentRo
   return data as CommitmentRow;
 }
 
+/** After every successful agent write: push pending changes to Google, then
+ * wake the phone with a silent push so FlowOS, its widgets and reminders
+ * refresh without opening the app. Runs server-side through
+ * google-sync-worker with the internal key; never throws, so a sync failure
+ * cannot fail a FlowOS write that already happened. */
+async function triggerSync(userId: string) {
+  try {
+    const key = Deno.env.get('FLOWOS_SYNC_INTERNAL_KEY')
+      ?? (await admin.rpc('get_flowos_sync_internal_key')).data ?? '';
+    if (!key) {
+      return { triggered: false, googlePushed: 0, googleFailed: 0, phoneNotified: 0,
+        error: 'Missing internal sync key' };
+    }
+    const response = await fetch(`${supabaseUrl}/functions/v1/google-sync-worker`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-flowos-internal-key': key },
+      body: JSON.stringify({ action: 'push-pending', userId }),
+      signal: AbortSignal.timeout(25000),
+    });
+    const payload = await response.json().catch(() => null);
+    return summarizeSyncTrigger(response.status, payload);
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'agent-sync-trigger-failed',
+      message: error instanceof Error ? error.message : 'Unknown error' }));
+    return { triggered: false, googlePushed: 0, googleFailed: 0, phoneNotified: 0,
+      error: error instanceof Error ? error.message : 'Sync trigger failed' };
+  }
+}
+
+/** Trigger sync, then reload rows so the reply shows the synced state. */
+async function syncAndReload(userId: string, ids: string[], includeDeleted = false) {
+  const sync = await triggerSync(userId);
+  const rows: CommitmentRow[] = [];
+  for (const id of ids) {
+    try { rows.push(await loadRow(userId, id, includeDeleted)); }
+    catch { /* row may have been hard-deleted by the Google push */ }
+  }
+  return { sync, rows };
+}
+
 /** The user's default Google destinations, as the capture form picks them:
  * the selected, writable calendar/list flagged is_default, else the first
  * selected writable one. */
@@ -197,7 +238,8 @@ async function createCommitment(req: Request, token: AgentToken) {
         throw new ApiError(409, 'conflict', 'Idempotency-Key was already used with a different body');
       }
       const existing = await loadRow(token.user_id, seen.commitment_id as string, true);
-      return json({ commitment: fromRow(existing), idempotentReplay: true });
+      const { sync, rows } = await syncAndReload(token.user_id, [existing.id as string]);
+      return json({ commitment: fromRow(rows[0] ?? existing), idempotentReplay: true, sync });
     }
   }
 
@@ -229,12 +271,14 @@ async function createCommitment(req: Request, token: AgentToken) {
       await admin.from('commitments').delete().eq('id', item.id).eq('user_id', token.user_id);
       if (winner && winner.request_hash === requestHash) {
         const existing = await loadRow(token.user_id, winner.commitment_id as string, true);
-        return json({ commitment: fromRow(existing), idempotentReplay: true });
+        const { sync, rows } = await syncAndReload(token.user_id, [existing.id as string]);
+        return json({ commitment: fromRow(rows[0] ?? existing), idempotentReplay: true, sync });
       }
       throw new ApiError(409, 'conflict', 'Idempotency-Key was already used with a different body');
     }
   }
-  return json({ commitment: fromRow(data as CommitmentRow) }, 201);
+  const { sync, rows } = await syncAndReload(token.user_id, [item.id]);
+  return json({ commitment: fromRow(rows[0] ?? (data as CommitmentRow)), sync }, 201);
 }
 
 function guardLinkedItem(current: CommitmentRow, patch: Record<string, unknown>) {
@@ -260,7 +304,8 @@ async function patchCommitment(req: Request, token: AgentToken, id: string) {
   }
   const merged = mergePatch(fromRow(current), body, newId);
   const saved = await saveRow(toRow(merged, token.user_id, current), token.user_id);
-  return json({ commitment: fromRow(saved) });
+  const { sync, rows } = await syncAndReload(token.user_id, [id]);
+  return json({ commitment: fromRow(rows[0] ?? saved), sync });
 }
 
 async function completeCommitment(token: AgentToken, id: string) {
@@ -289,7 +334,14 @@ async function completeCommitment(token: AgentToken, id: string) {
       if (inserted) next = fromRow(inserted as CommitmentRow);
     }
   }
-  return json({ commitment: fromRow(saved), nextOccurrence: next });
+  const ids = next ? [id, next.id] : [id];
+  const { sync, rows } = await syncAndReload(token.user_id, ids);
+  const byId = new Map(rows.map((row) => [row.id as string, row]));
+  return json({
+    commitment: fromRow(byId.get(id) ?? saved),
+    nextOccurrence: next ? (byId.has(next.id) ? fromRow(byId.get(next.id) as CommitmentRow) : next) : null,
+    sync,
+  });
 }
 
 async function reopenCommitment(token: AgentToken, id: string) {
@@ -307,7 +359,8 @@ async function reopenCommitment(token: AgentToken, id: string) {
   const row = toRow(reopened, token.user_id, current);
   row.resolution_pending = false;
   const saved = await saveRow(row, token.user_id);
-  return json({ commitment: fromRow(saved) });
+  const { sync, rows } = await syncAndReload(token.user_id, [id]);
+  return json({ commitment: fromRow(rows[0] ?? saved), sync });
 }
 
 async function googleAccessToken(userId: string): Promise<string> {
@@ -381,7 +434,8 @@ async function deleteCommitment(req: Request, token: AgentToken, id: string) {
   }).eq('id', id).eq('user_id', token.user_id).select('*').maybeSingle();
   if (error) throw error;
   if (!data) throw new ApiError(404, 'not_found', 'Commitment not found');
-  return json({ commitment: fromRow(data as CommitmentRow), scope, googleDeleted });
+  const { sync, rows } = await syncAndReload(token.user_id, [id], true);
+  return json({ commitment: fromRow(rows[0] ?? (data as CommitmentRow)), scope, googleDeleted, sync });
 }
 
 Deno.serve(async (req) => {
