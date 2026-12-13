@@ -61,22 +61,25 @@ async function createFromText(text:string){
   try{status=await getGoogleWorkspaceStatus();}catch{}
   const calendar=status?.calendars?.find((c:any)=>c.selected&&c.is_default&&['owner','writer'].includes(c.access_role))??status?.calendars?.find((c:any)=>c.selected&&['owner','writer'].includes(c.access_role));
   const list=status?.taskLists?.find((l:any)=>l.selected&&l.is_default)??status?.taskLists?.find((l:any)=>l.selected);
-  const when=command.when;
+  const allDay=command.allDay??!command.when;
+  const now=new Date();
+  const when=command.when??new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString();
   const item:Commitment={
     id:createUuid(),
     title:command.title,
     kind:command.kind,
     status:command.kind==='event'?'scheduled':'active',
-    durationMinutes:30,
+    durationMinutes:allDay?1440:60,
     energy:'medium',
     context:command.kind==='event'?'Calendario':'Google Tasks',
     confidence:1,
     fixed:command.kind==='event',
-    allDay:false,
+    allDay,
     scheduledAt:command.kind==='event'?when:undefined,
     dueAt:command.kind==='task'?when:undefined,
     googleCalendarId:command.kind==='event'?calendar?.google_calendar_id:undefined,
     googleTaskListId:command.kind==='task'?list?.google_task_list_id:undefined,
+    reminders:[{id:`default-start-${Date.now()}`,minutesBefore:0,createdAt:new Date().toISOString()}],
     syncStatus:'pending',
   };
   await saveCommitment(item);
