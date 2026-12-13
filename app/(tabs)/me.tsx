@@ -16,7 +16,8 @@ import { DEFAULT_DAILY_SUMMARY_HOUR, DEFAULT_DAILY_SUMMARY_MINUTE, disableDailyS
 import { useFlowStore } from '@/lib/store';
 import { useAuth } from '@/providers/AuthProvider';
 import * as Application from 'expo-application';
-import { LANGUAGES, getLanguage, localeForLanguage, t, useLanguage } from '@/lib/i18n';
+import { LANGUAGES, getLanguage, localeForLanguage, t, useLanguage, type Language } from '@/lib/i18n';
+import { getVoiceLanguage, setVoiceLanguage } from '@/lib/voiceLanguage';
 import { syncTodayWidget } from '@/lib/widgetSync';
 import { ACTIVITY_SOURCE_COLORS, defaultActivitySourceColor } from '@/lib/activityColors';
 import { FLOWOS_AI_PROVIDERS, FLOWOS_AI_DEFAULT_SETTINGS, type FlowOSAIProviderId, type FlowOSAISettings } from '@/lib/flowosAIConfig';
@@ -98,6 +99,8 @@ export default function Me(){
   const { language, setLanguage } = useLanguage();
   const { setDensity, setAppTheme, setAppFontSize } = useAppDensity();
   const [languageBusy,setLanguageBusy]=useState(false);
+  const [voiceLanguage,setVoiceLanguageState]=useState<Language>('it');
+  useEffect(()=>{void getVoiceLanguage().then(setVoiceLanguageState);},[]);
   const [widgetAppearance,setWidgetAppearance]=useState<WidgetAppearance>(DEFAULT_WIDGET_APPEARANCE);
   const [widgetAppearanceBusy,setWidgetAppearanceBusy]=useState(false);
   const [settingsQuery,setSettingsQuery]=useState('');
@@ -371,7 +374,10 @@ export default function Me(){
     <Card style={{display:showSettingsSection('appearance','lingua language aspetto dimensione caratteri font size testo')?'flex':'none'}}>
       <Text style={styles.label}>{t('Lingua')}</Text>
       <Text style={styles.meta}>{t('Lingua app e widget')}</Text>
-      <View style={styles.languageGrid}>{LANGUAGES.map(option=><Pressable key={option.code} onPress={()=>{void (async()=>{if(languageBusy)return;setLanguageBusy(true);try{await setLanguage(option.code);await syncTodayWidget(commitments);await refreshNotificationsForLanguage(commitments,option.code);}finally{setLanguageBusy(false);}})();}} style={[styles.languageOption,language===option.code&&styles.languageOptionActive]}><Text style={[styles.languageOptionText,language===option.code&&styles.languageOptionTextActive]}>{option.label}</Text></Pressable>)}</View> 
+      <View style={styles.languageGrid}>{LANGUAGES.map(option=><Pressable key={option.code} onPress={()=>{void (async()=>{if(languageBusy)return;setLanguageBusy(true);try{await setLanguage(option.code);await syncTodayWidget(commitments);await refreshNotificationsForLanguage(commitments,option.code);}finally{setLanguageBusy(false);}})();}} style={[styles.languageOption,language===option.code&&styles.languageOptionActive]}><Text style={[styles.languageOptionText,language===option.code&&styles.languageOptionTextActive]}>{option.label}</Text></Pressable>)}</View>
+      <Text style={styles.label}>{t('Lingua comandi vocali')}</Text>
+      <Text style={styles.meta}>{t('Indipendente dalla lingua dell’app. Predefinita: italiano, la lingua capita dal parser vocale.')}</Text>
+      <View style={styles.languageGrid}>{LANGUAGES.map(option=><Pressable key={option.code} onPress={()=>{void (async()=>{await setVoiceLanguage(option.code);setVoiceLanguageState(option.code);})();}} style={[styles.languageOption,voiceLanguage===option.code&&styles.languageOptionActive]}><Text style={[styles.languageOptionText,voiceLanguage===option.code&&styles.languageOptionTextActive]}>{option.label}</Text></Pressable>)}</View>
      </Card>
     <Card style={{display:showSettingsSection('appearance','tema applicazione chiaro scuro automatico app appearance theme dark light system')?'flex':'none'}}>
       <Text style={styles.label}>{t('Aspetto applicazione')}</Text><Text style={styles.meta}>{t('Scegli il tema chiaro, scuro o automatico in base al dispositivo.')}</Text>

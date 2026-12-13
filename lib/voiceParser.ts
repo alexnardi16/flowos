@@ -1,12 +1,12 @@
 import type { Commitment } from '../types';
 
 export type VoiceCommand =
-  | { type:'add'; title:string; kind:'task'|'event'; when?:string }
+  | { type:'add'; title:string; kind:'task'|'event'; when?:string; allDay?:boolean }
   | { type:'delete'; query:string }
   | { type:'complete'; query:string }
   | { type:'postpone'; query:string }
   | { type:'rename'; query:string; title:string }
-  | { type:'move'; query:string; when:string }
+  | { type:'move'; query:string; when:string; allDay?:boolean }
   | { type:'remind'; query:string; minutesBefore:number };
 
 const MONTHS:Record<string,number>={gennaio:0,febbraio:1,marzo:2,aprile:3,maggio:4,giugno:5,luglio:6,agosto:7,settembre:8,ottobre:9,novembre:10,dicembre:11};
@@ -21,18 +21,52 @@ function nextWeekday(base:Date,target:number,forceNext=false){
   d.setDate(d.getDate()+delta);
   return d;
 }
-function extractWhen(text:string){
-  const lower=normalizeVoiceText(text),now=new Date();
-  const time=lower.match(/\b(?:alle|ore|verso le)\s*(\d{1,2})(?:[:.](\d{2}))?\b/);
-  if(time&&(Number(time[1])>23||Number(time[2]??0)>59))return undefined;
-  let date:Date|undefined;
-  if(/\btra\s+(?:un|una)\s+(minuto|minuti|ora|ore|giorno|giorni)\b/.test(lower)){
-    const unit=lower.match(/\btra\s+(?:un|una)\s+(minuto|minuti|ora|ore|giorno|giorni)\b/)?.[1]??'giorno';
-    const ms=unit.startsWith('minut')?60000:unit.startsWith('or')?3600000:86400000;
-    return new Date(now.getTime()+ms).toISOString();
+export type VoiceWhen={when:string;allDay:boolean};
+const NUMBER_WORDS:Record<string,number>={una:1,uno:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,undici:11,dodici:12,tredici:13,quattordici:14,quindici:15,sedici:16,diciassette:17,diciotto:18,diciannove:19,venti:20,ventuno:21,ventidue:22,ventitre:23,zero:0,trenta:30,quaranta:40,cinquanta:50};
+function parseClockTime(lower:string):{hour:number;minute:number}|null|'invalid'{
+  const digit=lower.match(/\b(?:alle|ore|verso le)\s*(\d{1,2})(?:[:.](\d{2}))?\b/)??lower.match(/\b(\d{1,2}):(\d{2})\b/);
+  if(digit){
+    const hour=Number(digit[1]),minute=Number(digit[2]??0);
+    return hour>23||minute>59?'invalid':{hour,minute};
   }
+  if(/\ba mezzogiorno\b/.test(lower))return{hour:12,minute:0};
+  if(/\ba mezzanotte\b/.test(lower))return{hour:0,minute:0};
+  const words=Object.keys(NUMBER_WORDS).join('|');
+  const word=lower.match(new RegExp(`\\balle\\s+(${words})(?:\\s+e\\s+(mezza|un quarto|${words}))?(?:\\s+(?:del|di|della)\\s+(pomeriggio|mattina|mattino|sera|notte))?\\b`));
+  if(!word)return null;
+  let hour=NUMBER_WORDS[word[1]],minute=0;
+  if(word[2]==='mezza')minute=30;
+  else if(word[2]==='un quarto')minute=15;
+  else if(word[2])minute=NUMBER_WORDS[word[2]];
+  if(hour>23||minute>59)return'invalid';
+  const part=word[3];
+  if((part==='pomeriggio'||part==='sera')&&hour<12)hour+=12;
+  return{hour,minute};
+}
+function allDayWhen(date:Date):VoiceWhen{
+  return{when:new Date(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())).toISOString(),allDay:true};
+}
+function extractWhenInfo(text:string):VoiceWhen|undefined{
+  const lower=normalizeVoiceText(text),now=new Date();
+  const clock=parseClockTime(lower);
+  if(clock==='invalid')return undefined;
+  if(/\b(?:tra|fra)\s+mezz\s+ora\b/.test(lower))return{when:new Date(now.getTime()+30*60000).toISOString(),allDay:false};
+  if(/\b(?:tra|fra)\s+un\s+quarto\s+d\s+ora\b/.test(lower))return{when:new Date(now.getTime()+15*60000).toISOString(),allDay:false};
+  const relativeWord=lower.match(/\b(?:tra|fra)\s+(?:un|una)\s+(minuto|minuti|ora|ore|giorno|giorni)\b/);
+  if(relativeWord){
+    const unit=relativeWord[1],ms=unit.startsWith('minut')?60000:unit.startsWith('or')?3600000:86400000;
+    return{when:new Date(now.getTime()+ms).toISOString(),allDay:false};
+  }
+  const relative=lower.match(/\b(?:tra|fra)\s+(\d+)\s+(minut[oi]|or[ae]|giorn[oi])\b/);
+  if(relative){
+    const amount=Number(relative[1]),unit=relative[2],ms=unit.startsWith('minut')?60000:unit.startsWith('or')?3600000:86400000;
+    return{when:new Date(now.getTime()+amount*ms).toISOString(),allDay:false};
+  }
+  let date:Date|undefined,partHour:number|undefined;
   if(/\bdopodomani\b/.test(lower)){date=new Date(now);date.setDate(date.getDate()+2);}
+  else if(/\bdomattina\b/.test(lower)){date=new Date(now);date.setDate(date.getDate()+1);partHour=9;}
   else if(/\bdomani\b/.test(lower)){date=new Date(now);date.setDate(date.getDate()+1);}
+  else if(/\bstasera\b/.test(lower)){date=new Date(now);partHour=19;}
   else if(/\boggi\b/.test(lower)){date=new Date(now);}
   else{
     const weekday=Object.entries(WEEKDAYS).find(([name])=>new RegExp(`\\b${name}(?:\\s+prossim[oa])?\\b`).test(lower));
@@ -45,21 +79,32 @@ function extractWhen(text:string){
       if(!explicit[3]&&date<new Date(now.getFullYear(),now.getMonth(),now.getDate()))date.setFullYear(year+1);
     }
   }
-  const relative=lower.match(/\btra\s+(\d+)\s+(minut[oi]|or[ae]|giorn[oi])\b/);
-  if(relative){
-    const amount=Number(relative[1]),unit=relative[2],ms=unit.startsWith('minut')?60000:unit.startsWith('or')?3600000:86400000;
-    return new Date(now.getTime()+amount*ms).toISOString();
+  if(clock){
+    const target=date??new Date(now);
+    target.setHours(clock.hour,clock.minute,0,0);
+    return{when:target.toISOString(),allDay:false};
   }
   if(!date)return undefined;
-  const afternoon=/\bpomeriggio\b/.test(lower),evening=/\bsera\b/.test(lower),morning=/\bmattina\b/.test(lower),night=/\bnotte\b/.test(lower);
-  date.setHours(time?Math.min(23,Number(time[1])):night?22:evening?19:afternoon?15:morning?9:9,time?Number(time[2]??0):0,0,0);
-  return date.toISOString();
+  if(partHour===undefined){
+    if(/\bpomeriggio\b/.test(lower))partHour=15;
+    else if(/\bsera\b/.test(lower))partHour=19;
+    else if(/\bmattina\b/.test(lower))partHour=9;
+    else if(/\bnotte\b/.test(lower))partHour=22;
+  }
+  if(partHour!==undefined){
+    date.setHours(partHour,0,0,0);
+    return{when:date.toISOString(),allDay:false};
+  }
+  return allDayWhen(date);
 }
 function removeWhen(text:string){
   return text
-    .replace(/\b(?:dopodomani|domani|oggi|prossim[oa]\s+(?:lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)\b(?:\s+(?:mattina|pomeriggio|sera|notte))?/gi,'')
+    .replace(/\b(?:dopodomani|domattina|domani|stasera|oggi|prossim[oa]\s+(?:lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)\b(?:\s+(?:mattina|pomeriggio|sera|notte))?/gi,'')
     .replace(/\b(?:alle|ore|verso le)\s*\d{1,2}(?:[:.]\d{2})?/gi,'')
-    .replace(/\b(?:tra\s+(?:un|una)\s+(?:minuto|minuti|ora|ore|giorno|giorni)|tra\s+\d+\s+(?:minut[oi]|or[ae]|giorn[oi]))\b/gi,'')
+    .replace(/\b(?:(?:tra|fra)\s+(?:un|una)\s+(?:minuto|minuti|ora|ore|giorno|giorni)|(?:tra|fra)\s+\d+\s+(?:minut[oi]|or[ae]|giorn[oi])|(?:tra|fra)\s+mezz['’]?ora|(?:tra|fra)\s+un\s+quarto\s+d['’]ora)\b/gi,'')
+    .replace(/\balle\s+(?:una|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici|tredici|quattordici|quindici|sedici|diciassette|diciotto|diciannove|venti|ventuno|ventidue|ventitre)(?:\s+e\s+(?:mezza|un\s+quarto|una|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici|tredici|quattordici|quindici|sedici|diciassette|diciotto|diciannove|venti|ventuno|ventidue|ventitre|trenta|quaranta|cinquanta))?(?:\s+(?:del|di|della)\s+(?:pomeriggio|mattina|mattino|sera|notte))?\b/gi,'')
+    .replace(/\ba\s+(?:mezzogiorno|mezzanotte)\b/gi,'')
+    .replace(/\s+\d{1,2}:\d{2}\b/g,'')
     .replace(/\b(?:il\s+)?\d{1,2}\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)(?:\s+\d{4})?\b/gi,'')
     .replace(/\s+/g,' ').replace(/\s+([,.!?])/g,'$1').trim();
 }
@@ -96,7 +141,7 @@ function semanticParse(transcript:string):VoiceCommand|null{
   }
   if(action([/\b(?:posticipa|rimanda|sposta)\b/])){
     const match=lower.match(/(?:posticipa|rimanda|sposta)\s+(?:la|il|lo|l['’])?\s*(?:attivita|evento|task|reminder|appuntamento)?\s*(.+?)\s+(?:a|per|su|in)\s+(.+)$/);
-    if(match){const when=extractWhen(match[2]);const query=cleanQuery(match[1]);if(when&&query)return{type:'move',query,when};}
+    if(match){const info=extractWhenInfo(match[2]);const query=cleanQuery(match[1]);if(info&&query)return{type:'move',query,when:info.when,allDay:info.allDay};}
     const query=cleanQuery(extractAfterAction([/(?:posticipa|rimanda)\s+(?:la|il|lo|l['’])?\s*(?:attivita|evento|task|reminder|appuntamento)?\s*(.+)$/]));
     return query?{type:'postpone',query}:null;
   }
@@ -104,11 +149,28 @@ function semanticParse(transcript:string):VoiceCommand|null{
   if(rename){const query=cleanQuery(rename[1]),title=stripKind(rename[2]);return query&&title?{type:'rename',query,title}:null;}
   if(action([/\b(?:sposta|metti|mettila|mettilo|fissa|programma)\b/])){
     const match=lower.match(/(?:sposta|metti|mettila|mettilo|fissa|programma)\s+(?:la|il|lo|l['’])?\s*(?:attivita|evento|task|reminder|appuntamento)?\s*(.+?)\s+(?:a|per|su|in)\s+(.+)$/);
-    if(match){const when=extractWhen(match[2]);const query=cleanQuery(match[1]);if(when&&query)return{type:'move',query,when};}
+    if(match){const info=extractWhenInfo(match[2]);const query=cleanQuery(match[1]);if(info&&query)return{type:'move',query,when:info.when,allDay:info.allDay};}
   }
   const add=lower.match(/^(?:aggiungi|crea|inserisci|registra|programma|pianifica|ricordami(?:\s+di)?|devo|devo\s+ricordarmi\s+di)\s+(.+)$/);
-  if(add){const original=raw.slice(raw.toLowerCase().indexOf(add[1])).trim();const when=extractWhen(original);const title=stripKind(removeWhen(original));const kind=/\b(?:evento|appuntamento|meeting|riunione|calendar|calendario)\b/.test(add[1])?'event':'task';return{type:'add',title:title||original,kind,when};}
+  if(add){const original=raw.slice(raw.toLowerCase().indexOf(add[1])).trim();const info=extractWhenInfo(original);const title=stripKind(removeWhen(original));const kind=/\b(?:evento|appuntamento|meeting|riunione|calendar|calendario)\b/.test(add[1])?'event':'task';return{type:'add',title:title||original,kind,when:info?.when,allDay:info?.allDay};}
+  const info=extractWhenInfo(raw);
+  const title=stripKind(removeWhen(raw));
+  const firstWord=lower.split(' ')[0]??'';
+  const infinitiveStart=firstWord.length>4&&/(?:are|ere|ire)$/.test(firstWord);
+  if(title&&(info||infinitiveStart)){
+    const kind=/\b(?:evento|appuntamento|meeting|riunione|calendar|calendario)\b/.test(lower)?'event':'task';
+    return{type:'add',title,kind,when:info?.when,allDay:info?.allDay};
+  }
   return null;
+}
+
+export function parseVoiceAlternatives(alternatives:string[]):{transcript:string;commands:VoiceCommand[]}{
+  const cleaned=alternatives.map(value=>value.trim()).filter(Boolean);
+  for(const transcript of cleaned){
+    const commands=parseVoiceCommands(transcript);
+    if(commands.length)return{transcript,commands};
+  }
+  return{transcript:cleaned[0]??'',commands:[]};
 }
 
 export function parseVoiceCommands(transcript:string):VoiceCommand[] {
@@ -130,17 +192,17 @@ export function parseVoiceCommand(transcript:string):VoiceCommand|null{
   if(match)return{type:'rename',query:cleanQuery(match[1]),title:stripKind(match[2])};
   match=lower.match(/^(?:sposta|rimetti|metti|fissa|programma)\s+(.+?)\s+(?:a|per|su|in)\s+(.+)$/);
   if(match){
-    const when=extractWhen(match[2]);
-    if(when)return{type:'move',query:cleanQuery(match[1]),when};
+    const info=extractWhenInfo(match[2]);
+    if(info)return{type:'move',query:cleanQuery(match[1]),when:info.when,allDay:info.allDay};
   }
   const addMatch=raw.match(/^(aggiungi|crea|inserisci|registra|programma|pianifica|ricordami(?:\s+di)?|devo)\s+(.+)$/i);
   if(addMatch){
     const prefix=normalizeVoiceText(addMatch[1]),original=addMatch[2].trim(),normalizedOriginal=normalizeVoiceText(original);
-    const when=extractWhen(original),title=stripKind(removeWhen(original));
+    const info=extractWhenInfo(original),title=stripKind(removeWhen(original));
     const kind=/\b(?:evento|appuntamento|meeting|riunione|calendar|calendario)\b/.test(normalizedOriginal)?'event':'task';
-    return{type:'add',title:title||original,kind,when};
+    return{type:'add',title:title||original,kind,when:info?.when,allDay:info?.allDay};
   }
-  return null;
+  return semanticParse(transcript);
 }
 
 export function findBestVoiceMatch(items:Commitment[],query:string){
