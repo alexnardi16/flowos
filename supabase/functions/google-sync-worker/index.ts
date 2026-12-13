@@ -55,8 +55,8 @@ async function ensureCalendarWatches(userId:string){
       if(!/Push notifications are not supported by this resource/i.test(message))console.warn("calendar-watch-create-failed",calendar.google_calendar_id,message); }
   }
 }
-async function sendPush(userId:string){const {data:tokens}=await admin.from("device_push_tokens").select("expo_push_token").eq("user_id",userId);if(!tokens?.length)return;const messages=tokens.map((t:any)=>({to:t.expo_push_token,data:{source:"google-sync",timestamp:Date.now()},priority:"high",ttl:60,_contentAvailable:true}));await fetch("https://exp.host/--/api/v2/push/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(messages)});}
-function eventBody(c:any){const start=c.starts_at?new Date(c.starts_at):new Date();const end=new Date(start.getTime()+Math.max(1,c.duration_minutes??30)*60000);return{summary:c.title,description:c.description??c.ai_metadata?.outcome??undefined,start:{dateTime:start.toISOString()},end:{dateTime:end.toISOString()},extendedProperties:{private:{flowosCommitmentId:c.id}},reminders:{useDefault:false,overrides:[]}};}
+async function sendPush(userId:string){const {data:tokens}=await admin.from("device_push_tokens").select("expo_push_token").eq("user_id",userId);if(!tokens?.length)return 0;const messages=tokens.map((t:any)=>({to:t.expo_push_token,data:{source:"google-sync",timestamp:Date.now()},priority:"high",ttl:60,_contentAvailable:true}));const r=await fetch("https://exp.host/--/api/v2/push/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(messages)});if(!r.ok)throw new Error(`Expo push failed (${r.status})`);return tokens.length;}
+function eventBody(c:any){const start=c.starts_at?new Date(c.starts_at):new Date();const end=new Date(start.getTime()+Math.max(1,c.duration_minutes??30)*60000);const body:any={summary:c.title,description:c.description??c.ai_metadata?.outcome??undefined,start:{dateTime:start.toISOString()},end:{dateTime:end.toISOString()},extendedProperties:{private:{flowosCommitmentId:c.id}},reminders:{useDefault:false,overrides:[]}};if(c.ai_metadata?.recurrenceRule)body.recurrence=[c.ai_metadata.recurrenceRule];return body;}
 function taskBody(c:any){return{title:c.title,notes:c.description??c.ai_metadata?.outcome??undefined,due:c.deadline_at?new Date(c.deadline_at).toISOString():undefined,status:c.status==="completed"||c.status==="done"?"completed":"needsAction"};}
 async function saveGooglePushResult(userId:string,c:any,metadata:Record<string,unknown>){
   const common={...metadata,last_sync_origin:"flowos",sync_claimed_at:null,sync_error:null};
@@ -69,17 +69,63 @@ async function saveGooglePushResult(userId:string,c:any,metadata:Record<string,u
 }
 
 async function createOrRecoverCalendarEvent(userId:string,calendarId:string,c:any){const base=`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;const lookup=new URLSearchParams({privateExtendedProperty:"flowosCommitmentId="+c.id,showDeleted:"false",maxResults:"10"});const existing:any=await gfetchForUser(userId,base+"?"+lookup.toString());const matches=existing?.items??[];const remote=matches[0]??await gfetchForUser(userId,base,{method:"POST",body:JSON.stringify(eventBody(c))});for(const duplicate of matches.slice(1)){try{await gfetchForUser(userId,base+"/"+encodeURIComponent(duplicate.id),{method:"DELETE"});console.warn("duplicate-calendar-event-cleaned",c.id,duplicate.id);}catch(error){console.warn("duplicate-calendar-event-cleanup-failed",c.id,duplicate.id,error);}}return remote;}
-async function pushResolutionPending(userId:string){const {data:items,error}=await admin.from("commitments").select("*").eq("user_id",userId).eq("resolution_pending",true).in("sync_status",["pending","syncing"]).order("updated_at").limit(100);if(error)throw error;let pushed=0;for(const candidate of items??[]){const {data:claimedRows,error:claimError}=await admin.rpc("claim_flowos_google_push",{p_user_id:userId,p_commitment_id:candidate.id,p_allow_synced:false});if(claimError)throw claimError;const c=Array.isArray(claimedRows)?claimedRows[0]:claimedRows;if(!c)continue;try{if(c.deleted_at){if(c.external_id){const base=c.kind==="event"?`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(c.google_calendar_id)}/events`:`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(c.google_task_list_id)}/tasks`;try{await gfetchForUser(userId,`${base}/${encodeURIComponent(c.external_id)}`,{method:"DELETE"});}catch(e:any){if(e?.status!==404&&e?.status!==410)throw e;}}await admin.from("commitments").delete().eq("id",c.id).eq("user_id",userId);pushed++;continue;}const base=c.kind==="event"?`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(c.google_calendar_id)}/events`:`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(c.google_task_list_id)}/tasks`;
-let remote:any;
-try{
-  remote=c.external_id?await gfetchForUser(userId,`${base}/${encodeURIComponent(c.external_id)}`,{method:"PATCH",body:JSON.stringify(c.kind==="event"?eventBody(c):taskBody(c))}):c.kind==="event"?await createOrRecoverCalendarEvent(userId,c.google_calendar_id,c):await gfetchForUser(userId,base,{method:"POST",body:JSON.stringify(taskBody(c))});
-}catch(error:any){
-  if(c.external_id&&(error?.status===404||error?.status===410)){
-    remote=c.kind==="event"?await createOrRecoverCalendarEvent(userId,c.google_calendar_id,c):await gfetchForUser(userId,base,{method:"POST",body:JSON.stringify(taskBody(c))});
-  }else throw error;
+// Push every FlowOS change waiting for Google (agent-api writes included),
+// not only conflict resolutions. Claim leases make concurrent pushes safe:
+// whoever loses the claim skips the item. Items without a Google destination
+// are left alone (explicit local-only), and deletions are pushed only for
+// resolution_pending rows, matching claim_flowos_google_push.
+async function pushPending(userId:string,options:{includeError?:boolean}={}){
+  const statuses=options.includeError?["pending","error","syncing"]:["pending","syncing"];
+  const {data:items,error}=await admin.from("commitments").select("*").eq("user_id",userId).in("sync_status",statuses).order("updated_at").limit(100);
+  if(error)throw error;
+  let pushed=0,failed=0,skipped=0;const errors:{id:string;message:string}[]=[];
+  for(const candidate of items??[]){
+    const destination=candidate.kind==="event"?candidate.google_calendar_id:candidate.google_task_list_id;
+    if(!destination&&!candidate.deleted_at){skipped++;continue;}
+    if(candidate.deleted_at&&!candidate.resolution_pending){skipped++;continue;}
+    const {data:claimedRows,error:claimError}=await admin.rpc("claim_flowos_google_push",{p_user_id:userId,p_commitment_id:candidate.id,p_allow_synced:false});
+    if(claimError)throw claimError;
+    const c=Array.isArray(claimedRows)?claimedRows[0]:claimedRows;
+    if(!c){skipped++;continue;}
+    try{
+      if(c.deleted_at){
+        if(c.external_id){
+          const base=c.kind==="event"?`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(c.google_calendar_id)}/events`:`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(c.google_task_list_id)}/tasks`;
+          try{await gfetchForUser(userId,`${base}/${encodeURIComponent(c.external_id)}`,{method:"DELETE"});}
+          catch(e:any){if(e?.status!==404&&e?.status!==410)throw e;}
+        }
+        await admin.from("commitments").delete().eq("id",c.id).eq("user_id",userId);
+        pushed++;continue;
+      }
+      if(c.kind==="event"&&(c.status==="completed"||c.status==="done")&&c.external_id){
+        // Calendar has no completed state; completion stays FlowOS-side.
+        await saveGooglePushResult(userId,c,{resolution_pending:false});
+        pushed++;continue;
+      }
+      const base=c.kind==="event"?`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(c.google_calendar_id)}/events`:`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(c.google_task_list_id)}/tasks`;
+      const body=JSON.stringify(c.kind==="event"?eventBody(c):taskBody(c));
+      let remote:any;
+      try{
+        remote=c.external_id
+          ?await gfetchForUser(userId,`${base}/${encodeURIComponent(c.external_id)}`,{method:"PATCH",body,headers:!c.resolution_pending&&c.external_etag?{"If-Match":c.external_etag}:undefined})
+          :c.kind==="event"?await createOrRecoverCalendarEvent(userId,c.google_calendar_id,c)
+          :await gfetchForUser(userId,base,{method:"POST",body});
+      }catch(error:any){
+        if(c.external_id&&(error?.status===404||error?.status===410)){
+          remote=c.kind==="event"?await createOrRecoverCalendarEvent(userId,c.google_calendar_id,c):await gfetchForUser(userId,base,{method:"POST",body});
+        }else throw error;
+      }
+      await saveGooglePushResult(userId,c,{external_provider:"google",external_resource_type:c.kind==="event"?"calendar_event":"task",external_id:remote.id,external_etag:remote.etag??null,external_updated_at:remote.updated??null,resolution_pending:false});
+      pushed++;
+    }catch(e){
+      failed++;const message=errorMessage(e);errors.push({id:c.id,message});
+      console.warn("google-push-failed",c.id,message);
+      await admin.from("commitments").update({sync_status:"error",sync_claimed_at:null,sync_error:message}).eq("id",c.id).eq("user_id",userId);
+    }
+  }
+  return{pushed,failed,skipped,errors};
 }
-await saveGooglePushResult(userId,c,{external_provider:"google",external_resource_type:c.kind==="event"?"calendar_event":"task",external_id:remote.id,external_etag:remote.etag??null,external_updated_at:remote.updated??null,resolution_pending:false});pushed++;}catch(e){console.warn("resolution-push-failed",c.id,e);await admin.from("commitments").update({sync_status:"error",sync_claimed_at:null,sync_error:e instanceof Error?e.message:String(e)}).eq("id",c.id).eq("user_id",userId);}}return pushed;}
-async function syncUser(userId:string,options:{tasksOnly?:boolean;notify?:boolean}={}){const resolutionPushed=await pushResolutionPending(userId);if(!options.tasksOnly){try{await ensureCalendarWatches(userId);}catch(error){console.warn("calendar-watch-worker-failed",error);}}const {data:calendars}=await admin.from("google_calendars").select("google_calendar_id").eq("user_id",userId).eq("selected",true).is("deleted_at",null);const {data:lists}=await admin.from("google_task_lists").select("google_task_list_id").eq("user_id",userId).eq("selected",true).is("deleted_at",null);let changed=0;if(!options.tasksOnly)for(const c of calendars??[])changed+=await syncCalendar(userId,c.google_calendar_id);for(const l of lists??[])changed+=await syncTasks(userId,l.google_task_list_id);if(changed&&options.notify!==false)await sendPush(userId);return changed+resolutionPushed;}
+async function syncUser(userId:string,options:{tasksOnly?:boolean;notify?:boolean}={}){const pushResult=await pushPending(userId);const resolutionPushed=pushResult.pushed;if(!options.tasksOnly){try{await ensureCalendarWatches(userId);}catch(error){console.warn("calendar-watch-worker-failed",error);}}const {data:calendars}=await admin.from("google_calendars").select("google_calendar_id").eq("user_id",userId).eq("selected",true).is("deleted_at",null);const {data:lists}=await admin.from("google_task_lists").select("google_task_list_id").eq("user_id",userId).eq("selected",true).is("deleted_at",null);let changed=0;if(!options.tasksOnly)for(const c of calendars??[])changed+=await syncCalendar(userId,c.google_calendar_id);for(const l of lists??[])changed+=await syncTasks(userId,l.google_task_list_id);if((changed||resolutionPushed)&&options.notify!==false)await sendPush(userId);return changed+resolutionPushed;}
 Deno.serve(async(req)=>{let userId:string|null=null;try{if(req.headers.get("x-flowos-internal-key")!==(await internalKey()))return json({error:"Unauthorized"},401);const body=await req.json().catch(()=>({}));
 const channelId=typeof body.channelId==="string"?body.channelId:null;
 const channelToken=typeof body.channelToken==="string"?body.channelToken:null;
@@ -88,4 +134,19 @@ if(channelId&&channelToken){
   if(!state?.user_id)return json({ok:true,ignored:true});
   const changed=await syncUser(state.user_id);return json({ok:true,userId:state.user_id,changed});
 }
-const requestedUserId=typeof body.userId==="string"?body.userId:null;if(requestedUserId){userId=requestedUserId;const changed=await syncUser(userId,{tasksOnly:Boolean(body.tasksOnly),notify:body.notify!==false});return json({ok:true,userId,changed});}const {data:users}=await admin.from("google_connections").select("user_id").neq("last_sync_status","disconnected");const results=[];for(const u of users??[]){try{results.push({userId:u.user_id,changed:await syncUser(u.user_id,{tasksOnly:Boolean(body.tasksOnly)})});}catch(e){results.push({userId:u.user_id,error:e instanceof Error?e.message:String(e)});}}return json({ok:true,results});}catch(e){const message=errorMessage(e);const code=(e as any)?.code??null;if(code==="GOOGLE_AUTH_EXPIRED")await admin.from("google_connections").update({last_sync_status:"error",last_sync_error:message,updated_at:now()}).eq("user_id",userId??"");return json({error:message,code},500);}});
+const requestedUserId=typeof body.userId==="string"?body.userId:null;
+if(requestedUserId&&body.action==="push-pending"){
+  userId=requestedUserId;
+  // Agent write path: push pending changes to Google first, then wake the
+  // phone so app, widgets and reminders reload the synced state. The phone
+  // is notified even when Google fails, so FlowOS itself stays up to date.
+  let pushResult={pushed:0,failed:0,skipped:0,errors:[] as {id:string;message:string}[]};
+  let pushError:string|null=null;
+  try{pushResult=await pushPending(requestedUserId,{includeError:true});}
+  catch(e){pushError=errorMessage(e);console.warn("push-pending-failed",userId,pushError);}
+  let notified=0;let notifyError:string|null=null;
+  try{notified=await sendPush(requestedUserId);}
+  catch(e){notifyError=errorMessage(e);console.warn("push-pending-notify-failed",userId,notifyError);}
+  return json({ok:true,userId,action:"push-pending",googlePushed:pushResult.pushed,googleFailed:pushResult.failed,googleSkipped:pushResult.skipped,googleErrors:pushResult.errors,googleError:pushError,phoneNotified:notified,notifyError});
+}
+if(requestedUserId){userId=requestedUserId;const changed=await syncUser(requestedUserId,{tasksOnly:Boolean(body.tasksOnly),notify:body.notify!==false});return json({ok:true,userId,changed});}const {data:users}=await admin.from("google_connections").select("user_id").neq("last_sync_status","disconnected");const results=[];for(const u of users??[]){try{results.push({userId:u.user_id,changed:await syncUser(u.user_id,{tasksOnly:Boolean(body.tasksOnly)})});}catch(e){results.push({userId:u.user_id,error:e instanceof Error?e.message:String(e)});}}return json({ok:true,results});}catch(e){const message=errorMessage(e);const code=(e as any)?.code??null;if(code==="GOOGLE_AUTH_EXPIRED")await admin.from("google_connections").update({last_sync_status:"error",last_sync_error:message,updated_at:now()}).eq("user_id",userId??"");return json({error:message,code},500);}});
