@@ -155,8 +155,9 @@ async function syncEventReminders(commitments: Commitment[], now: Date, language
     const actualTime = getTriggerAt(notification);
     const sameTrigger = actualTime !== null && Math.abs(actualTime - desiredTime) < 1000;
     const sameBody = isReminderNotificationBodyCurrent(notification.content.body, desired.minutesBefore, language);
+    const sameTitle = notification.content.title === desired.title;
 
-    if (kept.has(key) || !sameTrigger || !sameBody) {
+    if (kept.has(key) || !sameTrigger || !sameBody || !sameTitle) {
       await Notifications.cancelScheduledNotificationAsync(notification.identifier).catch((error) =>
         logNotificationEvent('cancel-event-reminder-duplicate-failed', error, 'warn'),
       );
