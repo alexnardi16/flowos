@@ -31,6 +31,23 @@ test('an explicit zero-minute reminder replaces the automatic start reminder ins
   assert.equal(reminders[0].id, 'ev-zero:start-now');
 });
 
+test('individual reminder titles override the activity title while blank titles fall back', () => {
+  const now = new Date(2026, 6, 23, 8, 0);
+  const event = commitment({
+    id: 'ev-title',
+    title: 'medico',
+    scheduledAt: new Date(2026, 6, 24, 9, 0).toISOString(),
+    reminders: [
+      { id: 'docs', minutesBefore: 60, title: 'prepara documenti per medico' },
+      { id: 'default', minutesBefore: 30, title: '   ' },
+    ],
+  });
+  const reminders = buildCustomReminders([event], now);
+  assert.equal(reminders.find((r) => r.id === 'ev-title:docs').title, 'prepara documenti per medico');
+  assert.equal(reminders.find((r) => r.id === 'ev-title:default').title, 'medico');
+  assert.equal(reminders.find((r) => r.id === 'ev-title:automatic-start').title, 'medico');
+});
+
 test('duplicate commitment rows produce only one logical reminder', () => {
   const now = new Date(2026, 6, 23, 9, 0);
   const event = commitment({
