@@ -57,6 +57,8 @@ export interface RecurrenceRule {
 export interface ReminderOffset {
   id: string;
   minutesBefore: number;
+  /** Optional notification title; when empty, the parent activity title is used. */
+  title?: string;
   /** When this reminder was added. Used to distinguish new reminders from reminders dismissed by an action. */
   createdAt?: string;
 }
