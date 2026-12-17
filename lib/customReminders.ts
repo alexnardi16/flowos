@@ -86,7 +86,7 @@ export function buildCustomReminders(commitments: Commitment[], now: Date = new 
       result.push({
         id: `${item.id}:${offset.id}`,
         commitmentId: item.id,
-        title: item.title,
+        title: offset.title?.trim() || item.title,
         minutesBefore: offset.minutesBefore,
         triggerAt: triggerAt.toISOString(),
       });
