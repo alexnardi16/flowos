@@ -1,4 +1,4 @@
-import type { Commitment } from '../types';
+import type { Commitment, ReminderOffset } from '../types';
 import { t, type Language } from './i18n';
 
 export type ScheduledReminder = {
@@ -69,7 +69,7 @@ export function buildCustomReminders(commitments: Commitment[], now: Date = new 
     // Start-time reminders are automatic by default. If the user explicitly
     // adds a 0-minute reminder, use that configured reminder instead of
     // scheduling a second notification for the same instant.
-    const offsets = configured.some((offset) => offset.minutesBefore === 0)
+    const offsets: ReminderOffset[] = configured.some((offset) => offset.minutesBefore === 0)
       ? [...configured]
       : [...configured, { id: 'automatic-start', minutesBefore: 0, createdAt: undefined }];
     const dismissedAt = item.reminderDismissedAt ? new Date(item.reminderDismissedAt).getTime() : null;
