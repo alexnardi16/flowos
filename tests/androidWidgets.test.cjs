@@ -20,6 +20,18 @@ test('Android Today widget completes an activity directly without opening the ap
   assert.match(handler,/runWidgetComplete\(id\)/);
 });
 
+test('Today widget completion and postponement refresh both Android widgets from the latest stored commitments',()=>{
+  const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
+  const sync=fs.readFileSync('lib/widgetSync.ts','utf8');
+  assert.match(handler,/async function refreshAllWidgetsFromStoredCommitments\(reason:string\)/);
+  assert.match(handler,/syncTodayWidget\(commitments,new Date\(\),true\)/);
+  assert.match(handler,/refreshAllWidgetsFromStoredCommitments\('today-widget-complete'\)/);
+  assert.match(handler,/refreshAllWidgetsFromStoredCommitments\('today-widget-postpone'\)/);
+  assert.match(handler,/refreshAllWidgetsFromStoredCommitments\('today-widget-google-sync'\)/);
+  assert.match(sync,/widgetName:'TodayAndroidWidget'/);
+  assert.match(sync,/widgetName:'CalendarAndroidWidget'/);
+});
+
 test('Android Today widget task cards fill the available list width',()=>{
   const source=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');
   assert.match(source,/width:'match_parent', height:itemHeight\(item,density\)/);
