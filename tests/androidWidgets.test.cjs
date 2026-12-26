@@ -129,7 +129,7 @@ test('Widget refresh performs Google sync and refreshes both widgets immediately
   const source=fs.readFileSync('widget-task-handler.tsx','utf8');
   assert.match(source,/props\.clickAction==='SYNC_GOOGLE'/);
   assert.match(source,/const refreshed=await refreshFromGoogle\(\)/);
-  assert.match(source,/syncTodayWidget\(refreshed,new Date\(\)\)/);
+  assert.match(source,/syncTodayWidget\(refreshed,new Date\(\),true\)/);
   assert.match(source,/return;/);
 });
 
