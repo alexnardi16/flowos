@@ -181,8 +181,15 @@ async function executeVoice(command:VoiceCommand,items:Commitment[]){
   if(command.type==='move'){const next=command.when;await saveCommitment({...item,status:item.kind==='event'?'scheduled':item.status,scheduledAt:item.scheduledAt?next:undefined,dueAt:item.dueAt?next:undefined});await pushPendingToGoogle();await refreshFromGoogle();return;}
   if(command.type==='delete'){if(item.externalId)await deleteCommitmentAlsoFromGoogle(item);else await removeCommitmentOnlyFromFlowOS(item.id);await refreshFromGoogle();}
 }
+async function refreshAllWidgetsFromStoredCommitments(reason:string){
+  try{
+    const commitments=readCommitments(await AsyncStorage.getItem(STORAGE_KEY)) as Commitment[];
+    await (await import('./lib/widgetSync')).syncTodayWidget(commitments,new Date(),true);
+    recordDiagnostic('widget-all-surfaces-refreshed',{reason,count:commitments.length});
+  }catch(error){recordDiagnostic('widget-all-surfaces-refresh-failed',{reason,error},'warn');}
+}
 async function runWidgetSync(){
-  try{const refreshed=await refreshFromGoogle();await (await import('./lib/widgetSync')).syncTodayWidget(refreshed,new Date());recordDiagnostic('widget-google-sync-completed');}
+  try{const refreshed=await refreshFromGoogle();await (await import('./lib/widgetSync')).syncTodayWidget(refreshed,new Date(),true);recordDiagnostic('widget-google-sync-completed');}
   catch(error){recordDiagnostic('widget-google-sync-failed',error,'error');}
 }
 export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
@@ -200,14 +207,15 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
     try{if(await renderCachedCalendarNavigation(props))return;}catch(error){recordDiagnostic('calendar-widget-navigation-cache-failed',error,'warn');}
   }
   let pendingGoogleSync:Promise<void>|null=null;
+  let refreshBothWidgetsAfterGoogleSync=false;
   if(props.widgetAction==='WIDGET_CLICK'){
     if(props.clickAction==='SYNC_GOOGLE'){void runWidgetSync();}
     else if(props.clickAction==='COMPLETE'){
       const id=String((props.clickActionData as Record<string,unknown>|undefined)?.id??'');
-      if(id)try{const result=await runWidgetComplete(id);pendingGoogleSync=result.sync;recordDiagnostic('widget-complete-local-update-ready',{id,googleSyncPending:Boolean(pendingGoogleSync)});}catch(error){recordDiagnostic('widget-complete-failed',error,'warn');}
+      if(id)try{const result=await runWidgetComplete(id);pendingGoogleSync=result.sync;refreshBothWidgetsAfterGoogleSync=Boolean(pendingGoogleSync);await refreshAllWidgetsFromStoredCommitments('today-widget-complete');recordDiagnostic('widget-complete-local-update-ready',{id,googleSyncPending:Boolean(pendingGoogleSync)});}catch(error){recordDiagnostic('widget-complete-failed',error,'warn');}
     }else if(props.clickAction==='POSTPONE'){
       const id=String((props.clickActionData as Record<string,unknown>|undefined)?.id??'');
-      if(id)try{const result=await runWidgetPostpone(id);pendingGoogleSync=result.sync;recordDiagnostic('widget-postpone-local-update-ready',{id,googleSyncPending:Boolean(pendingGoogleSync)});}catch(error){recordDiagnostic('widget-postpone-failed',error,'warn');}
+      if(id)try{const result=await runWidgetPostpone(id);pendingGoogleSync=result.sync;refreshBothWidgetsAfterGoogleSync=Boolean(pendingGoogleSync);await refreshAllWidgetsFromStoredCommitments('today-widget-postpone');recordDiagnostic('widget-postpone-local-update-ready',{id,googleSyncPending:Boolean(pendingGoogleSync)});}catch(error){recordDiagnostic('widget-postpone-failed',error,'warn');}
     }
   }
   const raw=await AsyncStorage.getItem(STORAGE_KEY);
@@ -273,4 +281,5 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
     }
   }
   if(pendingGoogleSync)await pendingGoogleSync.catch(error=>recordDiagnostic('widget-action-google-push-failed',error,'warn'));
+  if(refreshBothWidgetsAfterGoogleSync)await refreshAllWidgetsFromStoredCommitments('today-widget-google-sync');
 }
