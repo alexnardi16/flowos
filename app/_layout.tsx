@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { BuildInfo } from '../components/BuildInfo';
@@ -18,9 +19,39 @@ import { DensityProvider } from '../components/ui';
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {useEffect(()=>{recordDiagnostic('react-error-boundary',error,'error');},[error]);const diagnostics=formatDiagnostics();return <View style={styles.errorRoot}><ScrollView showsVerticalScrollIndicator persistentScrollbar contentContainerStyle={styles.errorContainer}><Text style={styles.errorEyebrow}>FLOWOS — ERRORE DI AVVIO</Text><Text style={styles.errorTitle}>L’app non è riuscita a caricare la schermata.</Text><Text style={styles.errorMessage}>{error.name}: {error.message}</Text><BuildInfo inline/><Text selectable style={styles.stackLabel}>JAVASCRIPT STACK</Text><Text selectable style={styles.stack}>{error.stack??'Nessuno stack JavaScript disponibile.'}</Text><Text selectable style={styles.diagnosticsLabel}>DIAGNOSTICA</Text><ScrollView style={styles.diagnosticsScroll} nestedScrollEnabled showsVerticalScrollIndicator persistentScrollbar>{(diagnostics||'Nessun evento diagnostico disponibile.').split('\n').map((line,index)=><Text key={index} style={[styles.diagnosticsLine,line.includes('[error]')&&styles.diagnosticsError,line.includes('[warn]')&&styles.diagnosticsWarn]} selectable>{line}</Text>)}</ScrollView><Pressable style={styles.retryButton} onPress={retry}><Text style={styles.retryText}>Riprova</Text></Pressable></ScrollView></View>}
 
+const LEGACY_MEMORY_CLEANUP_KEY='flowos:memory-feature-removed-v1';
+async function purgeLegacyMemoryFeatureData(){
+  try{
+    if(await AsyncStorage.getItem(LEGACY_MEMORY_CLEANUP_KEY)==='1')return;
+    await AsyncStorage.multiRemove([
+      'flowos:memory:v1','flowos:memory:morning-time-v1','flowos:memory:evening-time-v1',
+      'flowos:memory:backup-pending:v1','flowos:memory:backup-last-success:v1',
+      'flowos:memory:pre-restore:v1','flowos:memory:backup-ready:v1','flowos:memory:backup-conflict:v1'
+    ]);
+    const scheduled=await Notifications.getAllScheduledNotificationsAsync();
+    for(const notification of scheduled){
+      const data=notification.content.data as Record<string,unknown>|undefined;
+      if(typeof data?.source==='string'&&data.source.startsWith('memory-reminder-')){
+        await Notifications.cancelScheduledNotificationAsync(notification.identifier).catch(()=>undefined);
+      }
+    }
+    const presented=await Notifications.getPresentedNotificationsAsync();
+    for(const notification of presented){
+      const data=notification.request.content.data as Record<string,unknown>|undefined;
+      if(typeof data?.source==='string'&&data.source.startsWith('memory-reminder-')){
+        await Notifications.dismissNotificationAsync(notification.request.identifier).catch(()=>undefined);
+      }
+    }
+    if(Platform.OS==='android')await Notifications.deleteNotificationChannelAsync('flowos-memory-reminders-v1').catch(()=>undefined);
+    await AsyncStorage.setItem(LEGACY_MEMORY_CLEANUP_KEY,'1');
+    recordDiagnostic('legacy-memory-feature-data-purged');
+  }catch(error){recordDiagnostic('legacy-memory-feature-cleanup-failed',error,'warn');}
+}
+
 export default function Root(){
   useEffect(()=>{
     recordDiagnostic('root-layout-mounted');
+    void purgeLegacyMemoryFeatureData();
     if(Platform.OS!=='web'){
       const handleNotificationResponse=(response:Notifications.NotificationResponse)=>{void handleReminderNotificationResponse(response).then(handled=>{if(handled)return;const data=response.notification.request.content.data as Record<string,unknown>|undefined;const commitmentId=typeof data?.commitmentId==='string'?data.commitmentId:undefined;if(commitmentId){recordDiagnostic('notification-manage-navigation',{commitmentId});router.replace({pathname:'/today',params:{widgetAction:'manage',id:commitmentId}});}}).catch(error=>recordDiagnostic('notification-response-handling-failed',error,'warn'));};
       const notificationSubscription=Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
