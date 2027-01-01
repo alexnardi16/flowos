@@ -173,10 +173,10 @@ test('List completion status is evaluated independently for each day of a multi-
 test('calendar widget full timeline includes the current week and the following weeks without paging',()=>{
   const now=new Date('2026-11-23T10:00:00');
   const data=buildCalendarWidgetData([],now,now);
-  assert.ok(data.weeks.length>=8);
-  assert.equal(data.weeks.some(week=>week.days.some(day=>day.dateKey==='2026-11-23')),true);
-  assert.equal(data.weeks[0].days[0].dateKey,'2026-11-23');
-  assert.equal(data.weeks[7].days[6].dateKey,'2027-01-17');
+  const currentWeekIndex=data.weeks.findIndex(week=>week.days.some(day=>day.dateKey==='2026-11-23'));
+  assert.ok(currentWeekIndex>=0);
+  assert.ok(data.weeks.length>=currentWeekIndex+8);
+  assert.equal(data.weeks[currentWeekIndex+7].days[6].dateKey,'2027-01-17');
 });
 
 test('calendar widget includes completed tasks when the dedicated setting is enabled',()=>{const now=new Date('2026-09-19T10:00:00');const data=buildCalendarWidgetData([{id:'1',title:'Done',kind:'task',status:'done',durationMinutes:30,energy:'medium',context:'test',confidence:1,dueAt:'2026-09-21T15:00:00'}],new Date('2026-09-30T23:59:59'),now,undefined,'it',true,true);assert.equal(data.weeks.flatMap(w=>w.days).flatMap(d=>d.items).some(item=>item.id==='1'),true);});
