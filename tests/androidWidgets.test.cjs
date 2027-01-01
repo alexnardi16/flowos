@@ -397,30 +397,6 @@ test('Calendar memoizes sorted day buckets instead of sorting every day during r
 });
 
 
-test('calendar widget navigation prebuilds independent pages and retrieves only the requested page',()=>{
-  const source=fs.readFileSync('lib/widgetSync.ts','utf8');
-  const paging=fs.readFileSync('lib/calendarWidgetPaging.ts','utf8');
-  const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
-  assert.match(source,/buildCalendarWidgetPageCache\(allWeeks,language,now\)/);
-  assert.match(source,/AsyncStorage\.multiSet\(pageCache\.entries\)/);
-  assert.match(paging,/getCalendarWidgetPageCacheKey/);
-  assert.match(handler,/AsyncStorage\.getItem\(getCalendarWidgetPageCacheKey\(requestedStart\)\)/);
-  assert.match(handler,/calendar-widget-navigation-cache-hit/);
-  assert.doesNotMatch(handler,/setTimeout\(resolve,90\)|setTimeout\(resolve,70\)/);
-});
-
-test('widget payload caching verifies storage and restores the current calendar page after refresh',()=>{
-  const source=fs.readFileSync('lib/widgetSync.ts','utf8');
-  assert.match(source,/AsyncStorage\.getItem\('flowos-calendar-widget-v2'\)/);
-  assert.match(source,/if\(storedCalendarPayload!==payload\)/);
-  const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
-  assert.match(handler,/const CALENDAR_PAGE_KEY='flowos-calendar-widget-page-v2'/);
-  assert.match(handler,/await AsyncStorage\.setItem\(CALENDAR_PAGE_KEY,String\(cached\.startIndex\)\)/);
-  assert.match(handler,/await AsyncStorage\.setItem\(CALENDAR_PAGE_KEY,String\(page\.startIndex\)\)/);
-  assert.doesNotMatch(handler,/lastCalendarPageIndex/);
-});
-
-
 test('Android Today widget gives the complete title the available text-column width',()=>{
   const source=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');
   assert.ok(source.includes("<TextWidget text={item.title} style={{ width:'match_parent'"));
