@@ -109,8 +109,8 @@ export function CalendarWidget({ weeks, isLoading=false, loadingProgress=0, lang
         </FlexWidget>
       </FlexWidget>
 
-      <FlexWidget style={{ width:'match_parent', height:22, justifyContent:'center', alignItems:'center', marginBottom:2, borderRadius:8, backgroundColor:surfaceColor as any }} clickAction="CALENDAR_LOAD_PREVIOUS" accessibilityLabel={labels.olderWeeks}><TextWidget text={`↑ ${labels.olderWeeks}`} style={{fontSize:9,fontWeight:'bold',color:buttonBackgroundColor as any}} /></FlexWidget>
-      <ListWidget style={{ width: 'match_parent', flex: 1, backgroundColor: backgroundColor as any }}>
+      <ListWidget style={{ width: 'match_parent', height: 'match_parent', backgroundColor: backgroundColor as any }}>
+        <FlexWidget style={{ width:'match_parent', height:22, justifyContent:'center', alignItems:'center', marginBottom:2, borderRadius:8, backgroundColor:surfaceColor as any }} clickAction="CALENDAR_LOAD_PREVIOUS" accessibilityLabel={labels.olderWeeks}><TextWidget text={`↑ ${labels.olderWeeks}`} style={{fontSize:9,fontWeight:'bold',color:buttonBackgroundColor as any}} /></FlexWidget>
         {isLoading ? <FlexWidget style={{ width: 'match_parent', height: 16, flexDirection: 'row', alignItems: 'center', marginVertical: 2 }}><FlexWidget style={{ flex: 1, height: 5, backgroundColor: '#D9DFF8', borderRadius: 3, flexDirection: 'row' }}><FlexWidget style={{ flex: Math.max(1, loadingProgress), height: 5, backgroundColor: PRIMARY, borderRadius: 3 }} /><FlexWidget style={{ flex: Math.max(1, 100 - loadingProgress), height: 5 }} /></FlexWidget><TextWidget text={`${Math.round(loadingProgress)}%`} style={{ width: 32, marginLeft: 6, fontSize: 9, fontWeight: 'bold', color: PRIMARY }} /></FlexWidget> : null}
         {weeks.map(week => {
           const height = weekHeight(week,density); const weekContainerHeight = height + (week.title ? 14 : 0) + 4 + WEEK_BOTTOM_PADDING;
@@ -158,8 +158,8 @@ export function CalendarWidget({ weeks, isLoading=false, loadingProgress=0, lang
             </FlexWidget>
           );
         })}
+        <FlexWidget style={{ width:'match_parent', height:22, justifyContent:'center', alignItems:'center', marginTop:2, borderRadius:8, backgroundColor:surfaceColor as any }} clickAction="CALENDAR_LOAD_NEXT" accessibilityLabel={labels.newerWeeks}><TextWidget text={`↓ ${labels.newerWeeks}`} style={{fontSize:9,fontWeight:'bold',color:buttonBackgroundColor as any}} /></FlexWidget>
       </ListWidget>
-      <FlexWidget style={{ width:'match_parent', height:22, justifyContent:'center', alignItems:'center', marginTop:2, borderRadius:8, backgroundColor:surfaceColor as any }} clickAction="CALENDAR_LOAD_NEXT" accessibilityLabel={labels.newerWeeks}><TextWidget text={`↓ ${labels.newerWeeks}`} style={{fontSize:9,fontWeight:'bold',color:buttonBackgroundColor as any}} /></FlexWidget>
     </FlexWidget>
   );
 }
