@@ -28,21 +28,19 @@ async function purgeLegacyMemoryFeatureData(){
       'flowos:memory:backup-pending:v1','flowos:memory:backup-last-success:v1',
       'flowos:memory:pre-restore:v1','flowos:memory:backup-ready:v1','flowos:memory:backup-conflict:v1'
     ]);
-    const scheduled=await Notifications.getAllScheduledNotificationsAsync();
-    for(const notification of scheduled){
-      const data=notification.content.data as Record<string,unknown>|undefined;
-      if(typeof data?.source==='string'&&data.source.startsWith('memory-reminder-')){
-        await Notifications.cancelScheduledNotificationAsync(notification.identifier).catch(()=>undefined);
+    if(Platform.OS!=='web'){
+      const scheduled=await Notifications.getAllScheduledNotificationsAsync();
+      for(const notification of scheduled){
+        const data=notification.content.data as Record<string,unknown>|undefined;
+        if(typeof data?.source==='string'&&data.source.startsWith('memory-reminder-'))await Notifications.cancelScheduledNotificationAsync(notification.identifier).catch(()=>undefined);
       }
-    }
-    const presented=await Notifications.getPresentedNotificationsAsync();
-    for(const notification of presented){
-      const data=notification.request.content.data as Record<string,unknown>|undefined;
-      if(typeof data?.source==='string'&&data.source.startsWith('memory-reminder-')){
-        await Notifications.dismissNotificationAsync(notification.request.identifier).catch(()=>undefined);
+      const presented=await Notifications.getPresentedNotificationsAsync();
+      for(const notification of presented){
+        const data=notification.request.content.data as Record<string,unknown>|undefined;
+        if(typeof data?.source==='string'&&data.source.startsWith('memory-reminder-'))await Notifications.dismissNotificationAsync(notification.request.identifier).catch(()=>undefined);
       }
+      if(Platform.OS==='android')await Notifications.deleteNotificationChannelAsync('flowos-memory-reminders-v1').catch(()=>undefined);
     }
-    if(Platform.OS==='android')await Notifications.deleteNotificationChannelAsync('flowos-memory-reminders-v1').catch(()=>undefined);
     await AsyncStorage.setItem(LEGACY_MEMORY_CLEANUP_KEY,'1');
     recordDiagnostic('legacy-memory-feature-data-purged');
   }catch(error){recordDiagnostic('legacy-memory-feature-cleanup-failed',error,'warn');}
