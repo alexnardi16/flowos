@@ -4,7 +4,6 @@ import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { TodayWidget, type AndroidTodayWidgetProps } from './widgets/android/TodayWidget';
 import { CalendarWidget, type AndroidCalendarWidgetProps } from './widgets/android/CalendarWidget';
 import { buildCalendarWidgetData } from './lib/calendarWidgetData';
-import { CALENDAR_WIDGET_PAGE_SIZE, CALENDAR_WIDGET_PAGE_CACHE_META_KEY, buildCalendarWidgetPageCache, getCalendarWidgetPage, getCalendarWidgetPageCacheKey } from './lib/calendarWidgetPaging';
 import { getGoogleWorkspaceStatus, syncGoogleWorkspace } from './lib/googleWorkspace';
 import { flushOfflineQueue, loadCommitmentById, loadCommitments, pushPendingToGoogle, saveCommitment, deleteCommitmentAlsoFromGoogle, removeCommitmentOnlyFromFlowOS } from './lib/commitmentsRepository';
 import { findBestVoiceMatch, type VoiceCommand } from './lib/voiceCommands';
@@ -27,7 +26,6 @@ function scheduleWidgetFeedbackReset(props:WidgetTaskHandlerProps,token:string){
 
 const STORAGE_KEY='flowos-store-v2';
 const CALENDAR_CACHE_KEY='flowos-calendar-widget-v2';
-const CALENDAR_PAGE_KEY='flowos-calendar-widget-page-v2';
 
 function dateKey(date:Date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
 function kindLabel(kind:string,language='it' as import('./lib/i18n').Language){const labels=widgetStrings(language);return kind==='event'?labels.event:labels.task;}
@@ -48,11 +46,6 @@ function todayData(raw:string|null,language='it' as import('./lib/i18n').Languag
 }
 async function loadCalendarCache(language:string){try{const raw=await AsyncStorage.getItem(CALENDAR_CACHE_KEY);if(!raw)return null;const parsed=JSON.parse(raw);return parsed?.dateKey===dateKey(new Date())&&parsed?.language===language&&Array.isArray(parsed?.weeks)?{weeks:parsed.weeks as AndroidCalendarWidgetProps['weeks']}:null;}catch{return null;}}
 async function saveCalendarCache(data:AndroidCalendarWidgetProps,language:string){try{await AsyncStorage.setItem(CALENDAR_CACHE_KEY,JSON.stringify({dateKey:dateKey(new Date()),language,...data}));}catch{}}
-async function saveCalendarPageCache(data:AndroidCalendarWidgetProps,language:string,now:Date=new Date()){
-  const cache=buildCalendarWidgetPageCache(data.weeks,language,now);
-  try{await AsyncStorage.multiSet(cache.entries);await AsyncStorage.setItem(CALENDAR_WIDGET_PAGE_CACHE_META_KEY,cache.metadata);}catch(error){recordDiagnostic('calendar-widget-page-cache-write-failed',error,'warn');}
-}
-
 async function refreshFromGoogle(){
   await flushOfflineQueue();
   await syncGoogleWorkspace();
@@ -123,41 +116,6 @@ async function runWidgetPostpone(id:string):Promise<{sync:Promise<void>|null}>{
   return{sync};
 }
 
-async function renderCachedCalendarNavigation(props:WidgetTaskHandlerProps):Promise<boolean>{
-  const [language,appearance,metadataRaw,savedStartRaw,activeAction]=await Promise.all([getLanguage(),getWidgetAppearance(),AsyncStorage.getItem(CALENDAR_WIDGET_PAGE_CACHE_META_KEY),AsyncStorage.getItem(CALENDAR_PAGE_KEY),readWidgetFeedbackAction()]);
-  if(!metadataRaw)return false;
-  let metadata:any;try{metadata=JSON.parse(metadataRaw);}catch{return false;}
-  const now=new Date(),todayKey=dateKey(now);
-  if(metadata?.dateKey!==todayKey||metadata?.language!==language||!Number.isFinite(metadata?.totalWeeks))return false;
-  const savedStart=savedStartRaw!==null&&Number.isFinite(Number(savedStartRaw))?Number(savedStartRaw):Number(metadata.defaultStartIndex)||0;
-  const maxStart=Math.max(0,Number(metadata.totalWeeks)-CALENDAR_WIDGET_PAGE_SIZE);
-  const currentStart=Math.max(0,Math.min(Math.floor(savedStart),maxStart));
-  const pageStarts=Array.isArray(metadata.pageStarts)?metadata.pageStarts.map(Number).filter(Number.isFinite):[];
-  const currentPageIndex=pageStarts.indexOf(currentStart);
-  let requestedStart=currentStart;
-  if(props.clickAction==='CALENDAR_PAGE_OLDER')requestedStart=currentPageIndex>0?pageStarts[currentPageIndex-1]:Math.max(0,currentStart-CALENDAR_WIDGET_PAGE_SIZE);
-  else if(props.clickAction==='CALENDAR_PAGE_NEWER')requestedStart=currentPageIndex>=0&&currentPageIndex<pageStarts.length-1?pageStarts[currentPageIndex+1]:Math.min(maxStart,currentStart+CALENDAR_WIDGET_PAGE_SIZE);
-  else if(props.clickAction==='CALENDAR_PAGE_TODAY')requestedStart=Number(metadata.defaultStartIndex)||0;
-  const pageRaw=await AsyncStorage.getItem(getCalendarWidgetPageCacheKey(requestedStart));
-  if(!pageRaw)return false;
-  let cached:any;try{cached=JSON.parse(pageRaw);}catch{return false;}
-  if(cached?.dateKey!==todayKey||cached?.language!==language||!Array.isArray(cached?.weeks))return false;
-  const calendarBackgroundColor=colorWithOpacity(appearance.calendar.backgroundColor,appearance.calendar.backgroundOpacity);
-  const calendarTextColor=colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity);
-  const calendarButtonBackgroundColor=colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity);
-  const calendarButtonTextColor=colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity);
-  const widgetBorderColor=appearance.theme==='flowos-dark'?'#454B61':'#C8CEDA';
-  const widgetSurfaceColor=appearance.theme==='flowos-dark'?'#242838':'#FFFFFF';
-  const widgetTodaySurfaceColor=appearance.theme==='flowos-dark'?'#302D4F':'#E8ECFF';
-  const activeNavigation=activeAction==='older'?'older':activeAction==='newer'?'newer':null;
-  await AsyncStorage.setItem(CALENDAR_PAGE_KEY,String(cached.startIndex));
-  props.renderWidget(<CalendarWidget weeks={cached.weeks} hasOlderWeeks={cached.hasOlderWeeks} hasNewerWeeks={cached.hasNewerWeeks} activeNavigation={activeNavigation} activeAction={activeAction} language={language}
-    backgroundColor={calendarBackgroundColor} textColor={calendarTextColor} buttonBackgroundColor={calendarButtonBackgroundColor} buttonTextColor={calendarButtonTextColor}
-    density={appearance.density} borderColor={widgetBorderColor} surfaceColor={widgetSurfaceColor} todaySurfaceColor={widgetTodaySurfaceColor}/>);
-  recordDiagnostic('calendar-widget-navigation-cache-hit',{startIndex:cached.startIndex,weeks:cached.weeks.length});
-  return true;
-}
-
 function findVoiceItem(items:Commitment[],query:string){return findBestVoiceMatch(items,query);}
 function localWhen(value?:string){return value?new Date(value):undefined;}
 async function executeVoice(command:VoiceCommand,items:Commitment[]){
@@ -203,9 +161,7 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
   else if(props.widgetAction==='WIDGET_CLICK'&&props.clickAction==='OPEN_VOICE')await Linking.openURL('flowos://capture?voice=1').catch(()=>undefined);
   else if(props.widgetAction==='WIDGET_CLICK'&&props.clickAction==='OPEN_CAPTURE')await Linking.openURL('flowos://capture').catch(()=>undefined);
 
-  if(props.widgetInfo.widgetName==='CalendarAndroidWidget'&&props.widgetAction==='WIDGET_CLICK'&&['CALENDAR_PAGE_OLDER','CALENDAR_PAGE_NEWER','CALENDAR_PAGE_TODAY'].includes(String(props.clickAction))){
-    try{if(await renderCachedCalendarNavigation(props))return;}catch(error){recordDiagnostic('calendar-widget-navigation-cache-failed',error,'warn');}
-  }
+
   let pendingGoogleSync:Promise<void>|null=null;
   let refreshBothWidgetsAfterGoogleSync=false;
   if(props.widgetAction==='WIDGET_CLICK'){
@@ -242,11 +198,9 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
     const commitmentById=new Map(widgetCommitments.map(item=>[item.id,item]));
     const sourceColors=buildActivitySourceColors(widgetCommitments);
     data={weeks:data.weeks.map(week=>({...week,days:week.days.map(day=>({...day,items:day.items.map(item=>{const source=commitmentById.get(item.id);return source?{...item,sourceColor:sourceAppearanceColor(activitySourceKey(source),activitySourceColor(source,sourceColors),appearance)}:item;})}))}))};
-    await saveCalendarPageCache(data,language);
     // ListWidget is a native vertically scrollable list: render the complete timeline.
     const page={weeks:data.weeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false};
     const activeNavigation:'older'|'newer'|null=null;
-    try{await AsyncStorage.setItem(CALENDAR_PAGE_KEY,String(page.startIndex));}catch{}
     switch(props.widgetAction){case 'WIDGET_ADDED':case 'WIDGET_UPDATE':case 'WIDGET_RESIZED':case 'WIDGET_CLICK':props.renderWidget(<CalendarWidget weeks={page.weeks} hasOlderWeeks={page.hasOlderWeeks} hasNewerWeeks={page.hasNewerWeeks} activeNavigation={activeNavigation} activeAction={activeAction} language={language} backgroundColor={calendarBackgroundColor} textColor={colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity)} buttonBackgroundColor={colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity)} buttonTextColor={colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity)}/>);break;default:break;}
 
   }
