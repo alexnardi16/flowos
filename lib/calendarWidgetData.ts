@@ -68,10 +68,10 @@ export function buildCalendarWidgetData(commitments:Commitment[],syncEndDate:Dat
     if(!Number.isFinite(start.getTime()))continue;
     const dates=isMultiDayActivity(item)?activityDayDates(item):[start];
     for(const date of dates){
-      if(windowStartDate&&(date.getTime()<new Date(windowStartDate.getFullYear(),windowStartDate.getMonth(),windowStartDate.getDate()).getTime()||date.getTime()>new Date(effectiveEndDate.getFullYear(),effectiveEndDate.getMonth(),effectiveEndDate.getDate(),23,59,59,999).getTime()))continue;
       const key=item.allDay
         ? `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}-${String(date.getUTCDate()).padStart(2,'0')}`
         : dateKey(date);
+      if(windowStartDate&&(key<dateKey(windowStartDate)||key>dateKey(effectiveEndDate)))continue;
       append(key,item);
     }
   }
