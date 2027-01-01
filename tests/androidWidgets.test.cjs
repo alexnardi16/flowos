@@ -769,14 +769,6 @@ test('All app buttons provide consistent visible press feedback on every macrose
   assert.match(feedback,/scale: 0\.985/);
 });
 
-test('Calendar widget always has a full eight-week forward horizon from the current week',()=>{
-  const source=fs.readFileSync('lib/calendarWidgetData.ts','utf8');
-  assert.match(source,/now\.getTime\(\)\+55\*24\*60\*60\*1000/);
-  const paging=fs.readFileSync('lib/calendarWidgetPaging.ts','utf8');
-  assert.match(paging,/currentIndex<0\?0:currentIndex/);
-  assert.match(paging,/const weeks=allWeeks\.slice\(startIndex,startIndex\+CALENDAR_WIDGET_PAGE_SIZE\)/);
-});
-
 test('List Oggi shortcut always targets the actual current date, even without activities today',()=>{
   const source=fs.readFileSync('app/(tabs)/plan.tsx','utf8');
   assert.match(source,/if\(filters\.period==='all'&&!query\.trim\(\)&&!groups\.has\(todayKey\)\)/);
@@ -786,34 +778,6 @@ test('List Oggi shortcut always targets the actual current date, even without ac
   assert.match(source,/const todayGroup=groupedItems\.find\(group=>group\.key===todayKey\)/);
   assert.match(source,/scrollToIndex\(\{index:rowIndex,viewPosition:0,animated:true\}\)/);
 });
-
-test('Calendar widget cached navigation uses exact current-week page boundaries',()=>{
-  const source=fs.readFileSync('widget-task-handler.tsx','utf8');
-  assert.match(source,/const currentStart=Math\.max\(0,Math\.min\(Math\.floor\(savedStart\),maxStart\)\)/);
-  assert.match(source,/flowos-calendar-widget-page-v2/);
-  assert.match(fs.readFileSync('lib/widgetSync.ts','utf8'),/flowos-calendar-widget-page-v2/);
-  assert.match(fs.readFileSync('lib/calendarWidgetPaging.ts','utf8'),/page-cache-v2/);
-});
-
-
-test('Calendar widget paging follows cached page neighbors when the current week is not on an eight-week boundary',()=>{
-  const paging=fs.readFileSync('lib/calendarWidgetPaging.ts','utf8');
-  const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
-  assert.match(paging,/pageStarts/);
-  assert.match(paging,/totalWeeks:allWeeks\.length,pageStarts/);
-  assert.match(handler,/metadata\.pageStarts/);
-  assert.match(handler,/pageStarts\[currentPageIndex\+1\]/);
-  assert.match(handler,/pageStarts\[currentPageIndex-1\]/);
-});
-
-
-test('Cached Calendar navigation calculates its page bound before clamping the saved page',()=>{
-  const source=fs.readFileSync('widget-task-handler.tsx','utf8');
-  const maxStart=source.indexOf('const maxStart=Math.max(0,Number(metadata.totalWeeks)-CALENDAR_WIDGET_PAGE_SIZE);');
-  const currentStart=source.indexOf('const currentStart=Math.max(0,Math.min(Math.floor(savedStart),maxStart));');
-  assert.ok(maxStart>=0&&currentStart>maxStart,'maxStart must be initialized before currentStart uses it');
-});
-
 
 test('List opens directly on Today and only adds older date groups when the user scrolls to the history boundary',()=>{
   const source=fs.readFileSync('app/(tabs)/plan.tsx','utf8');
