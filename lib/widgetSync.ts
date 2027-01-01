@@ -113,7 +113,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
           const source=commitmentById.get(item.id);
           return {...item,sourceColor:item.greyed?'#E5E7EB':source?sourceAppearanceColor(activitySourceKey(source),String(item.sourceColor),appearance):item.sourceColor};
         })}))}));
-        cachedCalendarPayload=JSON.stringify({dateKey:glance.dateKey,weeks:cachedCalendarWeeks,language});
+        cachedCalendarPayload=JSON.stringify({dateKey:glance.dateKey,startDate:calendarRange.startDate,endDate:calendarRange.endDate,weeks:cachedCalendarWeeks,language});
         lastCalendarInputSignature=calendarInputSignature;
         recordDiagnostic('calendar-widget-data-rebuilt',{weeks:cachedCalendarWeeks.length});
       }else{
