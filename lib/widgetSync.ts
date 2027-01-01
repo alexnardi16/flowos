@@ -110,13 +110,19 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       if(storedCalendarPayload!==payload){
         await AsyncStorage.setItem('flowos-calendar-widget-v2',payload);
       }
-      const page=getCalendarWidgetPage(allWeeks);
+      // Keep the page explicitly selected by the user. Rebuilding the calendar
+      // data must not silently jump the widget back to the current week.
+      let requestedPageStart:number|undefined;
+      try{
+        const savedPageStart=await AsyncStorage.getItem('flowos-calendar-widget-page-v2');
+        if(savedPageStart!==null&&Number.isFinite(Number(savedPageStart)))requestedPageStart=Number(savedPageStart);
+      }catch(error){recordDiagnostic('calendar-widget-page-selection-read-failed',error,'warn');}
+      const page=getCalendarWidgetPage(allWeeks,requestedPageStart,now);
       if(forceRefresh||lastCalendarPageCacheSignature!==calendarInputSignature){
         const pageCache=buildCalendarWidgetPageCache(allWeeks,language,now);
         try{await AsyncStorage.multiSet(pageCache.entries);await AsyncStorage.setItem(CALENDAR_WIDGET_PAGE_CACHE_META_KEY,pageCache.metadata);lastCalendarPageCacheSignature=calendarInputSignature;}catch(error){recordDiagnostic('calendar-widget-page-cache-write-failed',error,'warn');}
       }
-      // Always restore the canonical current-week page on a data refresh.
-      // The widget handler can change this key independently while browsing.
+      // Persist the clamped index in case the calendar horizon has changed.
       await AsyncStorage.setItem('flowos-calendar-widget-page-v2',String(page.startIndex));
       const calendarTextColor=colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity);
       const calendarButtonBackgroundColor=colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity);
