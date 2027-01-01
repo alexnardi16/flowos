@@ -12,7 +12,6 @@ import { BuildInfo } from '../components/BuildInfo';
 import { formatDiagnostics, recordDiagnostic } from '../lib/diagnostics';
 import { finishNativeGoogleOAuth } from '../lib/googleLogin';
 import { handleReminderNotificationResponse } from '../lib/reminderActions';
-import { deleteLegacyGoogleMemoryBackup } from '../lib/googleWorkspace';
 import { AuthProvider } from '../providers/AuthProvider';
 import { SnackbarHost } from '../components/SnackbarHost';
 import { LanguageProvider } from '../lib/i18n';
@@ -48,6 +47,7 @@ async function purgeLegacyMemoryFeatureData(){
     }
     if(await AsyncStorage.getItem(LEGACY_MEMORY_CLOUD_CLEANUP_KEY)!=='1'){
       try{
+        const {deleteLegacyGoogleMemoryBackup}=await import('../lib/googleWorkspace');
         const result=await deleteLegacyGoogleMemoryBackup();
         if(result?.reason!=='drive-scope-not-granted')await AsyncStorage.setItem(LEGACY_MEMORY_CLOUD_CLEANUP_KEY,'1');
         else recordDiagnostic('legacy-memory-drive-backup-cleanup-skipped','Google Drive appData permission is not available.','warn');
