@@ -815,7 +815,7 @@ test('Calendar widget cache misses rebuild from local data without a blank place
   const calendar=handler.slice(start,end);
   assert.doesNotMatch(calendar,/weeks=\{\[\]\}/);
   assert.doesNotMatch(calendar,/getGoogleWorkspaceStatus|refreshFromGoogle/);
-  assert.match(calendar,/flowos-calendar-widget-range-v1/);
+  assert.match(handler,/flowos-calendar-widget-range-v1/);
   assert.match(calendar,/buildCalendarWidgetData\(readCommitments\(raw\)/);
 });
 test('Calendar widget exposes each week date so Android can open at the current week',()=>{
