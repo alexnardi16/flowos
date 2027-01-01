@@ -12,6 +12,7 @@ import { BuildInfo } from '../components/BuildInfo';
 import { formatDiagnostics, recordDiagnostic } from '../lib/diagnostics';
 import { finishNativeGoogleOAuth } from '../lib/googleLogin';
 import { handleReminderNotificationResponse } from '../lib/reminderActions';
+import { deleteLegacyGoogleMemoryBackup } from '../lib/googleWorkspace';
 import { AuthProvider } from '../providers/AuthProvider';
 import { SnackbarHost } from '../components/SnackbarHost';
 import { LanguageProvider } from '../lib/i18n';
@@ -20,9 +21,10 @@ import { DensityProvider } from '../components/ui';
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {useEffect(()=>{recordDiagnostic('react-error-boundary',error,'error');},[error]);const diagnostics=formatDiagnostics();return <View style={styles.errorRoot}><ScrollView showsVerticalScrollIndicator persistentScrollbar contentContainerStyle={styles.errorContainer}><Text style={styles.errorEyebrow}>FLOWOS — ERRORE DI AVVIO</Text><Text style={styles.errorTitle}>L’app non è riuscita a caricare la schermata.</Text><Text style={styles.errorMessage}>{error.name}: {error.message}</Text><BuildInfo inline/><Text selectable style={styles.stackLabel}>JAVASCRIPT STACK</Text><Text selectable style={styles.stack}>{error.stack??'Nessuno stack JavaScript disponibile.'}</Text><Text selectable style={styles.diagnosticsLabel}>DIAGNOSTICA</Text><ScrollView style={styles.diagnosticsScroll} nestedScrollEnabled showsVerticalScrollIndicator persistentScrollbar>{(diagnostics||'Nessun evento diagnostico disponibile.').split('\n').map((line,index)=><Text key={index} style={[styles.diagnosticsLine,line.includes('[error]')&&styles.diagnosticsError,line.includes('[warn]')&&styles.diagnosticsWarn]} selectable>{line}</Text>)}</ScrollView><Pressable style={styles.retryButton} onPress={retry}><Text style={styles.retryText}>Riprova</Text></Pressable></ScrollView></View>}
 
 const LEGACY_MEMORY_CLEANUP_KEY='flowos:memory-feature-removed-v1';
+const LEGACY_MEMORY_CLOUD_CLEANUP_KEY='flowos:memory-cloud-backup-removed-v1';
 async function purgeLegacyMemoryFeatureData(){
   try{
-    if(await AsyncStorage.getItem(LEGACY_MEMORY_CLEANUP_KEY)==='1')return;
+    if(await AsyncStorage.getItem(LEGACY_MEMORY_CLEANUP_KEY)!=='1'){
     await AsyncStorage.multiRemove([
       'flowos:memory:v1','flowos:memory:morning-time-v1','flowos:memory:evening-time-v1',
       'flowos:memory:backup-pending:v1','flowos:memory:backup-last-success:v1',
@@ -43,6 +45,14 @@ async function purgeLegacyMemoryFeatureData(){
     }
     await AsyncStorage.setItem(LEGACY_MEMORY_CLEANUP_KEY,'1');
     recordDiagnostic('legacy-memory-feature-data-purged');
+    }
+    if(await AsyncStorage.getItem(LEGACY_MEMORY_CLOUD_CLEANUP_KEY)!=='1'){
+      try{
+        const result=await deleteLegacyGoogleMemoryBackup();
+        if(result?.reason!=='drive-scope-not-granted')await AsyncStorage.setItem(LEGACY_MEMORY_CLOUD_CLEANUP_KEY,'1');
+        else recordDiagnostic('legacy-memory-drive-backup-cleanup-skipped','Google Drive appData permission is not available.','warn');
+      }catch(error){recordDiagnostic('legacy-memory-drive-backup-cleanup-failed',error,'warn');}
+    }
   }catch(error){recordDiagnostic('legacy-memory-feature-cleanup-failed',error,'warn');}
 }
 
