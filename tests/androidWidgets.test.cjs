@@ -879,3 +879,14 @@ test('Today widget refresh is centralized for every commitment-store mutation',(
 });
 
 test('Today widget header background and activity count stay neutral during button feedback',()=>{const source=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const header=source.slice(source.indexOf('<FlexWidget style={{ width:\'match_parent\', height:34'),source.indexOf('<ListWidget'));const titleAndCount=header.slice(0,header.indexOf('<FlexWidget style={{ flexDirection:\'row\', alignItems:\'center\' }}>'));assert.match(header,/backgroundColor:backgroundColor as any/);assert.doesNotMatch(titleAndCount,/activeAction/);assert.doesNotMatch(titleAndCount,/backgroundColor:.*buttonBackgroundColor/);assert.doesNotMatch(titleAndCount,/text={activeAction/);});
+
+test('Calendar widget refresh preserves the page selected through week navigation',()=>{
+  const source=fs.readFileSync('lib/widgetSync.ts','utf8');
+  const start=source.indexOf('let requestedPageStart:number|undefined;');
+  const end=source.indexOf('if(forceRefresh||lastCalendarPageCacheSignature!==calendarInputSignature)',start);
+  const pageSelection=source.slice(start,end);
+  assert.ok(start>=0&&end>start,'widget sync must read the persisted page selection before rendering');
+  assert.match(pageSelection,/getItem\('flowos-calendar-widget-page-v2'\)/);
+  assert.match(pageSelection,/getCalendarWidgetPage\(allWeeks,requestedPageStart,now\)/);
+  assert.doesNotMatch(pageSelection,/getCalendarWidgetPage\(allWeeks\);/);
+});
