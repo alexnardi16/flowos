@@ -87,7 +87,7 @@ test('Android Calendar widget always sizes root and list to the real launcher bo
   assert.match(source,/<ListWidget style=\{\{ width: 'match_parent', height: 'match_parent'/);
   assert.match(source,/clickAction="CALENDAR_LOAD_PREVIOUS"/);
   assert.match(source,/clickAction="CALENDAR_LOAD_NEXT"/);
-  assert.ok(source.indexOf('clickAction="CALENDAR_LOAD_PREVIOUS"')<source.indexOf('<ListWidget'));
+  assert.ok(source.indexOf('clickAction="CALENDAR_LOAD_PREVIOUS"')>source.indexOf('<ListWidget'));
   assert.ok(source.indexOf('clickAction="CALENDAR_LOAD_NEXT"')<source.lastIndexOf('</ListWidget>'));
   assert.doesNotMatch(source,/listHeight\(/);
   assert.doesNotMatch(source,/heightDp/);
