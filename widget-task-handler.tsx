@@ -243,42 +243,12 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
     const sourceColors=buildActivitySourceColors(widgetCommitments);
     data={weeks:data.weeks.map(week=>({...week,days:week.days.map(day=>({...day,items:day.items.map(item=>{const source=commitmentById.get(item.id);return source?{...item,sourceColor:sourceAppearanceColor(activitySourceKey(source),activitySourceColor(source,sourceColors),appearance)}:item;})}))}))};
     await saveCalendarPageCache(data,language);
-    let requestedStart:number|undefined;
-    try { const saved=await AsyncStorage.getItem(CALENDAR_PAGE_KEY); if(saved!==null&&Number.isFinite(Number(saved)))requestedStart=Number(saved); } catch {}
-    const isCalendarNavigation=props.widgetAction==='WIDGET_CLICK'&&['CALENDAR_PAGE_OLDER','CALENDAR_PAGE_NEWER','CALENDAR_PAGE_TODAY'].includes(String(props.clickAction));
-    let page=getCalendarWidgetPage(data.weeks,requestedStart,new Date());
-    if(isCalendarNavigation) {
-      let pageStarts:number[]=[];
-      try{const metadata=JSON.parse((await AsyncStorage.getItem(CALENDAR_WIDGET_PAGE_CACHE_META_KEY))??'{}');if(Array.isArray(metadata.pageStarts))pageStarts=metadata.pageStarts.map(Number).filter(Number.isFinite);}catch{}
-      const currentPageIndex=pageStarts.indexOf(page.startIndex);
-      if(props.clickAction==='CALENDAR_PAGE_OLDER')requestedStart=currentPageIndex>0?pageStarts[currentPageIndex-1]:Math.max(0,page.startIndex-CALENDAR_WIDGET_PAGE_SIZE);
-      if(props.clickAction==='CALENDAR_PAGE_NEWER')requestedStart=currentPageIndex>=0&&currentPageIndex<pageStarts.length-1?pageStarts[currentPageIndex+1]:page.startIndex+CALENDAR_WIDGET_PAGE_SIZE;
-      if(props.clickAction==='CALENDAR_PAGE_TODAY')requestedStart=undefined;
-      page=getCalendarWidgetPage(data.weeks,requestedStart,new Date());
-    }
+    // ListWidget is a native vertically scrollable list: render the complete timeline.
+    const page={weeks:data.weeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false};
     const activeNavigation:'older'|'newer'|null=null;
     try{await AsyncStorage.setItem(CALENDAR_PAGE_KEY,String(page.startIndex));}catch{}
     switch(props.widgetAction){case 'WIDGET_ADDED':case 'WIDGET_UPDATE':case 'WIDGET_RESIZED':case 'WIDGET_CLICK':props.renderWidget(<CalendarWidget weeks={page.weeks} hasOlderWeeks={page.hasOlderWeeks} hasNewerWeeks={page.hasNewerWeeks} activeNavigation={activeNavigation} activeAction={activeAction} language={language} backgroundColor={calendarBackgroundColor} textColor={colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity)} buttonBackgroundColor={colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity)} buttonTextColor={colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity)}/>);break;default:break;}
-    if(props.widgetAction==='WIDGET_UPDATE'){
-      try{
-        const remote=await refreshFromGoogle();
-        let syncEnd=new Date(new Date().getFullYear()+1,11,31);
-        try {
-          const status=await import('./lib/googleWorkspace').then(m=>m.getGoogleWorkspaceStatus());
-          if(status.range?.endDate)syncEnd=new Date(`${status.range.endDate}T23:59:59`);
-        } catch(error) { recordDiagnostic('widget-calendar-range-load-failed',error,'warn'); }
-        let calendarNames:Map<string,string>|undefined;
-        try { const status=await getGoogleWorkspaceStatus(); calendarNames=new Map(status.calendars.map(calendar=>[calendar.google_calendar_id,calendar.summary])); } catch {}
-        const refreshedRaw=buildCalendarWidgetData(remote,syncEnd,new Date(),calendarNames,language,appearance.showCompletedCalendarEvents,appearance.showCompletedCalendarTasks);
-        const refreshedSourceColors=buildActivitySourceColors(remote);
-        const refreshed={weeks:refreshedRaw.weeks.map(week=>({...week,days:week.days.map(day=>({...day,items:day.items.map(item=>{const source=remote.find(candidate=>candidate.id===item.id);return source?{...item,sourceColor:sourceAppearanceColor(activitySourceKey(source),activitySourceColor(source,refreshedSourceColors),appearance)}:item;})}))}))};
-        await saveCalendarCache(refreshed,language);
-        await saveCalendarPageCache(refreshed,language);
-        page=getCalendarWidgetPage(refreshed.weeks,page.startIndex,new Date());
-        try { await AsyncStorage.setItem(CALENDAR_PAGE_KEY,String(page.startIndex)); } catch {}
-        props.renderWidget(<CalendarWidget weeks={page.weeks} hasOlderWeeks={page.hasOlderWeeks} hasNewerWeeks={page.hasNewerWeeks} language={language} backgroundColor={calendarBackgroundColor} textColor={colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity)} buttonBackgroundColor={colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity)} buttonTextColor={colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity)}/>);
-      }catch(error){recordDiagnostic('widget-calendar-background-refresh-failed',error,'warn');}
-    }
+
   }
   if(pendingGoogleSync)await pendingGoogleSync.catch(error=>recordDiagnostic('widget-action-google-push-failed',error,'warn'));
   if(refreshBothWidgetsAfterGoogleSync)await refreshAllWidgetsFromStoredCommitments('today-widget-google-sync');
