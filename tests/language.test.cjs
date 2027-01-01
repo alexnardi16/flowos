@@ -38,3 +38,20 @@ assert.doesNotMatch(i18n,/Notifiche di rappel/);
 assert.ok(capture.includes("t('Notifiche promemoria')"));
 assert.ok(fs.readFileSync('components/ManageSheet.tsx','utf8').includes("t('Notifiche promemoria')"));
 
+
+test('Memory macrosection and all active feature modules are removed',()=>{
+  const layout=fs.readFileSync('app/(tabs)/_layout.tsx','utf8');
+  const root=fs.readFileSync('app/_layout.tsx','utf8');
+  const notifications=fs.readFileSync('lib/notificationService.ts','utf8');
+  const workspace=fs.readFileSync('lib/googleWorkspace.ts','utf8');
+  const edge=fs.readFileSync('supabase/functions/google-workspace/index.ts','utf8');
+  assert.doesNotMatch(layout,/name="memory"/);
+  assert.equal(fs.existsSync('app/(tabs)/memory.tsx'),false);
+  assert.equal(fs.existsSync('lib/memory.ts'),false);
+  assert.equal(fs.existsSync('lib/memoryBackup.ts'),false);
+  assert.doesNotMatch(notifications,/scheduleMemoryReminders|MEMORY_REMINDER_CHANNEL/);
+  assert.doesNotMatch(workspace,/GoogleMemoryBackup|memory-backup-/);
+  assert.doesNotMatch(edge,/memory-backup-save|memory-backup-load|flowos-memory-backup/);
+  assert.match(root,/purgeLegacyMemoryFeatureData/);
+  assert.match(root,/flowos:memory:v1/);
+});
