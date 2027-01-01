@@ -199,7 +199,7 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
     const sourceColors=buildActivitySourceColors(widgetCommitments);
     data={weeks:data.weeks.map(week=>({...week,days:week.days.map(day=>({...day,items:day.items.map(item=>{const source=commitmentById.get(item.id);return source?{...item,sourceColor:sourceAppearanceColor(activitySourceKey(source),activitySourceColor(source,sourceColors),appearance)}:item;})}))}))};
     // ListWidget is a native vertically scrollable list: render the complete timeline.
-    const page={weeks:data.weeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false};
+    const page={weeks:data.weeks};
     switch(props.widgetAction){case 'WIDGET_ADDED':case 'WIDGET_UPDATE':case 'WIDGET_RESIZED':case 'WIDGET_CLICK':props.renderWidget(<CalendarWidget weeks={page.weeks} activeAction={activeAction} language={language} backgroundColor={calendarBackgroundColor} textColor={colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity)} buttonBackgroundColor={colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity)} buttonTextColor={colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity)}/>);break;default:break;}
 
   }
