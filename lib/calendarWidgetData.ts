@@ -28,7 +28,7 @@ function formatItemTime(item:Commitment,language:Language='it'){
   const end=new Date(start.getTime()+item.durationMinutes*60000);
   return `${startText} - ${end.toLocaleTimeString(localeForLanguage(language),{hour:'2-digit',minute:'2-digit'})}`;
 }
-export function buildCalendarWidgetData(commitments:Commitment[],syncEndDate:Date,now:Date=new Date(),calendarNames?:Map<string,string>,language:Language='it',showCompletedEvents=true,showCompletedTasks=false,greyCompletedEvents=false,greyCompletedTasks=false):CalendarWidgetData{
+export function buildCalendarWidgetData(commitments:Commitment[],syncEndDate:Date,now:Date=new Date(),calendarNames?:Map<string,string>,language:Language='it',showCompletedEvents=true,showCompletedTasks=false,greyCompletedEvents=false,greyCompletedTasks=false,windowStartDate?:Date):CalendarWidgetData{
   const strings=widgetStrings(language);
   const sourceColors=buildActivitySourceColors(commitments);
   const byDate=new Map<string,Commitment[]>();
@@ -38,11 +38,24 @@ export function buildCalendarWidgetData(commitments:Commitment[],syncEndDate:Dat
     else byDate.set(key,[item]);
   };
 
-  // Keep the same full navigable range as the in-app Calendar.
-  const minimumEndDate=new Date(now.getTime()+55*24*60*60*1000);
+  // The Android widget receives only the currently loaded window. The in-app
+  // Calendar keeps using the complete timeline independently.
   const requestedEndTime=Number.isFinite(syncEndDate.getTime())?syncEndDate.getTime():now.getTime();
-  const effectiveEndDate=new Date(Math.max(requestedEndTime,minimumEndDate.getTime()));
-  const timelineWeeks=buildCalendarTimeline(commitments,effectiveEndDate,now).weeks;
+  const effectiveEndDate=new Date(requestedEndTime);
+  let timelineWeeks:Date[][];
+  if(windowStartDate&&Number.isFinite(windowStartDate.getTime())){
+    const firstMonday=new Date(windowStartDate.getFullYear(),windowStartDate.getMonth(),windowStartDate.getDate());
+    firstMonday.setDate(firstMonday.getDate()-((firstMonday.getDay()+6)%7));
+    const lastDate=new Date(effectiveEndDate.getFullYear(),effectiveEndDate.getMonth(),effectiveEndDate.getDate());
+    const weeks:Date[][]=[];
+    for(let monday=new Date(firstMonday);monday.getTime()<=lastDate.getTime();monday.setDate(monday.getDate()+7)){
+      weeks.push(Array.from({length:7},(_,index)=>{const day=new Date(monday);day.setDate(monday.getDate()+index);return day;}));
+    }
+    timelineWeeks=weeks;
+  }else{
+    const minimumEndDate=new Date(now.getTime()+55*24*60*60*1000);
+    timelineWeeks=buildCalendarTimeline(commitments,new Date(Math.max(requestedEndTime,minimumEndDate.getTime())),now).weeks;
+  }
 
   // Completed events and tasks have independent visibility settings.
   for(const item of commitments){
@@ -55,6 +68,7 @@ export function buildCalendarWidgetData(commitments:Commitment[],syncEndDate:Dat
     if(!Number.isFinite(start.getTime()))continue;
     const dates=isMultiDayActivity(item)?activityDayDates(item):[start];
     for(const date of dates){
+      if(windowStartDate&&(date.getTime()<new Date(windowStartDate.getFullYear(),windowStartDate.getMonth(),windowStartDate.getDate()).getTime()||date.getTime()>new Date(effectiveEndDate.getFullYear(),effectiveEndDate.getMonth(),effectiveEndDate.getDate(),23,59,59,999).getTime()))continue;
       const key=item.allDay
         ? `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}-${String(date.getUTCDate()).padStart(2,'0')}`
         : dateKey(date);
