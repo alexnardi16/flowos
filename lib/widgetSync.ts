@@ -8,7 +8,6 @@ import { recordDiagnostic } from './diagnostics';
 import type { Commitment } from '../types';
 import type { AndroidCalendarWeek } from '../widgets/android/CalendarWidget';
 import { buildCalendarWidgetData } from './calendarWidgetData';
-import { buildCalendarWidgetPageCache, CALENDAR_WIDGET_PAGE_CACHE_META_KEY, getCalendarWidgetPage } from './calendarWidgetPaging';
 import { getLanguage, widgetStrings } from './i18n';
 import { activitySourceKey } from './activityColors';
 import { colorWithOpacity, getWidgetAppearance, sourceAppearanceColor } from './widgetAppearance';
@@ -18,7 +17,6 @@ let lastCalendarInputSignature:string|null=null;
 let cachedCalendarWeeks:AndroidCalendarWeek[]|null=null;
 let cachedCalendarPayload:string|null=null;
 let lastCalendarRenderedSignature:string|null=null;
-let lastCalendarPageCacheSignature:string|null=null;
 
 
 async function performWidgetSync(commitments: Commitment[], now: Date = new Date(), forceRefresh = false) {
@@ -110,20 +108,8 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       if(storedCalendarPayload!==payload){
         await AsyncStorage.setItem('flowos-calendar-widget-v2',payload);
       }
-      // Keep the page explicitly selected by the user. Rebuilding the calendar
-      // data must not silently jump the widget back to the current week.
-      let requestedPageStart:number|undefined;
-      try{
-        const savedPageStart=await AsyncStorage.getItem('flowos-calendar-widget-page-v2');
-        if(savedPageStart!==null&&Number.isFinite(Number(savedPageStart)))requestedPageStart=Number(savedPageStart);
-      }catch(error){recordDiagnostic('calendar-widget-page-selection-read-failed',error,'warn');}
+      // The native ListWidget scrolls the complete timeline directly.
       const page={weeks:allWeeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false};
-      if(forceRefresh||lastCalendarPageCacheSignature!==calendarInputSignature){
-        const pageCache=buildCalendarWidgetPageCache(allWeeks,language,now);
-        try{await AsyncStorage.multiSet(pageCache.entries);await AsyncStorage.setItem(CALENDAR_WIDGET_PAGE_CACHE_META_KEY,pageCache.metadata);lastCalendarPageCacheSignature=calendarInputSignature;}catch(error){recordDiagnostic('calendar-widget-page-cache-write-failed',error,'warn');}
-      }
-      // Persist the clamped index in case the calendar horizon has changed.
-      await AsyncStorage.setItem('flowos-calendar-widget-page-v2',String(page.startIndex));
       const calendarTextColor=colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity);
       const calendarButtonBackgroundColor=colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity);
       const calendarButtonTextColor=colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity);
