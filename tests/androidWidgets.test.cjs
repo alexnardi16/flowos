@@ -157,7 +157,7 @@ test('Calendar widget supports continuous native vertical scrolling without week
   assert.match(source,/weeks\.map\(week =>/);
   assert.doesNotMatch(source,/CALENDAR_PAGE_OLDER|CALENDAR_PAGE_NEWER|labels\.olderWeeks|labels\.newerWeeks/);
   assert.match(sync,/weeks:page\.weeks/);
-  assert.match(handler,/const page=\{weeks:data\.weeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false\}/);
+  assert.match(handler,/const page=\{weeks:data\.weeks\}/);
   assert.doesNotMatch(handler,/if\(props\.widgetAction==='WIDGET_UPDATE'\)\{\s*try\{\s*const remote=await refreshFromGoogle/);
 });
 
@@ -799,8 +799,8 @@ test('Today widget header background and activity count stay neutral during butt
 test('Calendar widget renders the full cached timeline and prevents stale background overwrites',()=>{
   const sync=fs.readFileSync('lib/widgetSync.ts','utf8');
   const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
-  assert.match(sync,/const page=\{weeks:allWeeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false\}/);
-  assert.match(handler,/const page=\{weeks:data\.weeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false\}/);
+  assert.match(sync,/const page=\{weeks:allWeeks\}/);
+  assert.match(handler,/const page=\{weeks:data\.weeks\}/);
   assert.match(handler,/function todayData\(raw:string/);
   assert.doesNotMatch(handler,/const remote=await refreshFromGoogle\(\)/);
 });
