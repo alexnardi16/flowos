@@ -13,7 +13,39 @@ export async function getFlowOSAIAPIKey(id:FlowOSAIProviderId){secureOnly();retu
 export async function hasFlowOSAIAPIKey(id:FlowOSAIProviderId){try{return Boolean(await getFlowOSAIAPIKey(id));}catch{return false;}}
 export async function deleteFlowOSAIAPIKey(id:FlowOSAIProviderId){secureOnly();await SecureStore.deleteItemAsync(keyName(id));}
 export type FlowOSAIGenerationOptions={maxOutputTokens?:number;timeoutMs?:number};
-async function requestPayload(s:FlowOSAISettings,key:string,prompt:string,options:FlowOSAIGenerationOptions={}){const maxOutputTokens=Math.max(32,Math.min(4096,Math.floor(options.maxOutputTokens??1024))),timeoutMs=Math.max(5000,Math.min(60000,Math.floor(options.timeoutMs??DEFAULT_TIMEOUT_MS))),r=buildFlowOSAIRequest(s.provider,s.model,key,prompt,s.customBaseUrl,maxOutputTokens),controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),timeoutMs);try{const response=await fetch(r.url,{method:'POST',headers:r.headers,body:r.body,signal:controller.signal});let data:unknown;try{data=await response.json();}catch{throw new Error('Risposta non valida dal provider AI (HTTP '+response.status+').');}if(!response.ok){const root=data&&typeof data==='object'?data as Record<string,unknown>:{},err=root.error&&typeof root.error==='object'?root.error as Record<string,unknown>:{},message=typeof err.message==='string'?err.message:'Errore del provider AI (HTTP '+response.status+').';throw new Error(message.slice(0,500));}return data;}catch(error){if(controller.signal.aborted)throw new Error('Il provider AI non ha risposto entro '+Math.round(timeoutMs/1000)+' secondi. Controlla la connessione o riprova.');if(error instanceof Error)throw error;throw new Error('Connessione al provider AI non riuscita. Riprova.');}finally{clearTimeout(timeout);}}
+function isGeminiCapacityError(error:unknown){const message=error instanceof Error?error.message:String(error??'');return /HTTP 503|UNAVAILABLE|high demand|overload|temporarily unavailable|capacity/i.test(message);}
+const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
+async function requestPayload(s:FlowOSAISettings,key:string,prompt:string,options:FlowOSAIGenerationOptions={}){
+  const maxOutputTokens=Math.max(32,Math.min(4096,Math.floor(options.maxOutputTokens??1024)));
+  const timeoutMs=Math.max(5000,Math.min(60000,Math.floor(options.timeoutMs??DEFAULT_TIMEOUT_MS)));
+  const models=s.provider==='gemini'?[...new Set([s.model,'gemini-3.8-flash','gemini-3.5-flash-lite'])]:[s.model];
+  let lastError:unknown=null;
+  for(const model of models){
+    for(let attempt=0;attempt<2;attempt++){
+      const requestSettings=model===s.model?s:{...s,model};
+      const r=buildFlowOSAIRequest(requestSettings.provider,requestSettings.model,key,prompt,requestSettings.customBaseUrl,maxOutputTokens);
+      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),timeoutMs);
+      try{
+        const response=await fetch(r.url,{method:'POST',headers:r.headers,body:r.body,signal:controller.signal});
+        let data:unknown;
+        try{data=await response.json();}catch{throw new Error('Risposta non valida dal provider AI (HTTP '+response.status+').');}
+        if(!response.ok){
+          const root=data&&typeof data==='object'?data as Record<string,unknown>:{};
+          const err=root.error&&typeof root.error==='object'?root.error as Record<string,unknown>:{};
+          const message=typeof err.message==='string'?err.message:'Errore del provider AI (HTTP '+response.status+').';
+          throw new Error(message.slice(0,500)+' (HTTP '+response.status+').');
+        }
+        return data;
+      }catch(error){
+        lastError=controller.signal.aborted?new Error('Il provider AI non ha risposto entro '+Math.round(timeoutMs/1000)+' secondi. Controlla la connessione o riprova.'):error;
+        if(s.provider!=='gemini'||!isGeminiCapacityError(lastError))throw lastError;
+        if(attempt===0)await wait(700);
+      }finally{clearTimeout(timeout);}
+    }
+  }
+  if(lastError instanceof Error)throw new Error('Gemini è temporaneamente sovraccarico anche sui modelli alternativi gratuiti. Riprova tra poco. Dettaglio: '+lastError.message);
+  throw new Error('Connessione al provider AI non riuscita. Riprova.');
+}
 async function request(s:FlowOSAISettings,key:string,prompt:string,options:FlowOSAIGenerationOptions={}){return extractFlowOSAIText(s.provider,await requestPayload(s,key,prompt,options));}
 function requireEnabled(s:FlowOSAISettings){if(!s.enabled)throw new Error('FlowOS AI è disattivata nelle Impostazioni.');}
 export async function testFlowOSAIConnection(s:FlowOSAISettings){const key=await getFlowOSAIAPIKey(s.provider);if(!key)throw new Error('Salva prima la API key del provider selezionato.');return request(s,key,'Reply with exactly this text and nothing else: OK.',{maxOutputTokens:32,timeoutMs:15000});}
