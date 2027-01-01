@@ -18,13 +18,15 @@ const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 async function requestPayload(s:FlowOSAISettings,key:string,prompt:string,options:FlowOSAIGenerationOptions={}){
   const maxOutputTokens=Math.max(32,Math.min(4096,Math.floor(options.maxOutputTokens??1024)));
   const timeoutMs=Math.max(5000,Math.min(60000,Math.floor(options.timeoutMs??DEFAULT_TIMEOUT_MS)));
-  const models=s.provider==='gemini'?[...new Set([s.model,'gemini-3.8-flash','gemini-3.5-flash-lite'])]:[s.model];
+  const models=s.provider==='gemini'?[...new Set([s.model,'gemini-3.8-flash','gemini-3.1-flash-lite'])]:[s.model];
+  const deadline=Date.now()+timeoutMs;
   let lastError:unknown=null;
   for(const model of models){
-    for(let attempt=0;attempt<2;attempt++){
+      const remaining=deadline-Date.now();
+      if(remaining<=0)break;
       const requestSettings=model===s.model?s:{...s,model};
       const r=buildFlowOSAIRequest(requestSettings.provider,requestSettings.model,key,prompt,requestSettings.customBaseUrl,maxOutputTokens);
-      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),timeoutMs);
+      const controller=new AbortController(),attemptTimeout=Math.min(8000,remaining),timeout=setTimeout(()=>controller.abort(),attemptTimeout);
       try{
         const response=await fetch(r.url,{method:'POST',headers:r.headers,body:r.body,signal:controller.signal});
         let data:unknown;
@@ -39,9 +41,8 @@ async function requestPayload(s:FlowOSAISettings,key:string,prompt:string,option
       }catch(error){
         lastError=controller.signal.aborted?new Error('Il provider AI non ha risposto entro '+Math.round(timeoutMs/1000)+' secondi. Controlla la connessione o riprova.'):error;
         if(s.provider!=='gemini'||!isGeminiCapacityError(lastError))throw lastError;
-        if(attempt===0)await wait(700);
+        if(Date.now()<deadline)await wait(250);
       }finally{clearTimeout(timeout);}
-    }
   }
   if(lastError instanceof Error)throw new Error('Gemini è temporaneamente sovraccarico anche sui modelli alternativi gratuiti. Riprova tra poco. Dettaglio: '+lastError.message);
   throw new Error('Connessione al provider AI non riuscita. Riprova.');
