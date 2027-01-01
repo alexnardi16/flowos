@@ -129,7 +129,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         })});
         lastCalendarRenderedSignature=calendarRenderSignature;
       }else{
-        recordDiagnostic('calendar-widget-render-skipped-unchanged',{startIndex:page.startIndex,weeks:page.weeks.length});
+        recordDiagnostic('calendar-widget-render-skipped-unchanged',{weeks:page.weeks.length});
       }
       await logNotificationEvent('today-widget-updated',{platform:'android',dateKey:glance.dateKey,count:items.length,calendarWeeks:allWeeks.length,calendarRenderedWeeks:page.weeks.length,calendarDays:allWeeks.reduce((sum,week)=>sum+week.days.length,0),equalWidthDays:true});
       recordDiagnostic('widget-sync-completed',{platform:'android',durationMs:Date.now()-startedAt,count:items.length,calendarWeeks:allWeeks.length,calendarRenderedWeeks:page.weeks.length});
