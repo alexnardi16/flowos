@@ -149,40 +149,16 @@ test('Core macrosection labels and activity-card labels are localized',()=>{
   assert.doesNotMatch(plan,/return 'Data e ora non definite'/);
 });
 
-test('Android Calendar widget renders bounded pages without truncating the full cached timeline',()=>{
+test('Calendar widget supports continuous native vertical scrolling without week navigation buttons',()=>{
   const source=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
-  const nativePatch=fs.readFileSync('plugins/withCalendarWidgetInitialPosition.js','utf8');
+  const sync=fs.readFileSync('lib/widgetSync.ts','utf8');
   const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
+  assert.match(source,/<ListWidget style=\{\{ width: 'match_parent', height: 'match_parent'/);
   assert.match(source,/weeks\.map\(week =>/);
-  assert.doesNotMatch(source,/weeks\.slice\(0, 8\)/);
-  assert.doesNotMatch(source,/key=\{`\$\{week\.title\}-\$\{week\.days\[0\]\?\.dateKey\}`\} clickAction=/);
-  assert.match(source,/day\.items\.reduce\(\(total,item\)=>total\+itemHeight\(item,density\),0\)/);
-  assert.match(source,/\{day\.items\.map\(item =>/);
-  assert.doesNotMatch(source,/MAX_VISIBLE_ITEMS_PER_DAY|day\.items\.slice\(0,/);
-  assert.match(nativePatch,/setScrollPosition/);
-  assert.match(nativePatch,/flowosInitialScrollPosition/);
-  assert.match(handler,/flowos-calendar-widget-v2/);
-  assert.match(handler,/CALENDAR_PAGE_OLDER/);
-  assert.match(handler,/CALENDAR_PAGE_NEWER/);
-  assert.match(handler,/getCalendarWidgetPage/);
-  assert.match(source,/labels\.olderWeeks/);
-  assert.match(source,/labels\.newerWeeks/);
-  assert.match(source,/CALENDAR_PAGE_TODAY/);
-  assert.match(source,/isLoading\?/);
-  assert.match(source,/isLoading=false, loadingProgress=0/);
-  assert.match(source,/Math\.round\(loadingProgress\)/);
-  assert.match(source,/labels\.today/);
-  assert.match(source,/width: 30, height: 26, paddingHorizontal: 0, marginRight: 4, borderRadius: 13, backgroundColor:activeAction==='today'\?buttonTextColor as any:buttonBackgroundColor as any/);
-  assert.match(source,/flex: Math\.max\(1, loadingProgress\)/);
-  assert.match(fs.readFileSync('lib/calendarWidgetPaging.ts','utf8'),/CALENDAR_WIDGET_PAGE_SIZE = 8/);
-  assert.match(fs.readFileSync('lib/calendarWidgetPaging.ts','utf8'),/CALENDAR_WIDGET_PAGE_OVERLAP = 0/);
-  assert.match(handler,/renderCachedCalendarNavigation/);
-  assert.match(handler,/CALENDAR_WIDGET_PAGE_CACHE_META_KEY/);
-  assert.doesNotMatch(handler,/setTimeout\(resolve,90\)/);
-  assert.doesNotMatch(handler,/setTimeout\(resolve,70\)/);
-  assert.match(handler,/CALENDAR_PAGE_TODAY/);
-  assert.match(handler,/getCalendarWidgetPageCacheKey\(requestedStart\)/);
-  assert.match(fs.readFileSync('lib/calendarWidgetPaging.ts','utf8'),/const defaultStart=Math\.min\(Math\.max\(0,currentIndex<0\?0:currentIndex\),maxStart\)/);
+  assert.doesNotMatch(source,/CALENDAR_PAGE_OLDER|CALENDAR_PAGE_NEWER|labels\.olderWeeks|labels\.newerWeeks/);
+  assert.match(sync,/weeks:page\.weeks/);
+  assert.match(handler,/const page=\{weeks:data\.weeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false\}/);
+  assert.doesNotMatch(handler,/if\(props\.widgetAction==='WIDGET_UPDATE'\)\{\s*try\{\s*const remote=await refreshFromGoogle/);
 });
 
 test('List has persistent chronological, type, period and completion filters while Today stays unfiltered',()=>{
@@ -855,7 +831,7 @@ test('List opens directly on Today and only adds older date groups when the user
   assert.match(source,/userHasScrolledList\.current=false;\n    pendingTodayScroll\.current=true/);
 });
 
-test('All Android widget buttons show short-lived visual feedback after a click',()=>{const today=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const calendar=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');const handler=fs.readFileSync('widget-task-handler.tsx','utf8');assert.match(today,/activeAction==='sync'/);assert.match(today,/activeAction==='voice'/);assert.match(today,/activeAction==='add'/);assert.match(today,/activeAction===`postpone:\$\{item\.id\}`/);assert.match(today,/activeAction===`complete:\$\{item\.id\}`/);assert.match(calendar,/activeAction==='today'/);assert.match(calendar,/olderActive/);assert.match(calendar,/newerActive/);assert.match(handler,/WIDGET_FEEDBACK_KEY/);assert.match(handler,/scheduleWidgetFeedbackReset/);assert.match(handler,/1500/);assert.match(handler,/Date\.now\(\)-Number\(value\.at\)<2000/);});
+test('Widget action feedback remains temporary and Calendar no longer has paging controls',()=>{const today=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const calendar=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');const handler=fs.readFileSync('widget-task-handler.tsx','utf8');assert.match(today,/activeAction==='sync'/);assert.match(today,/activeAction==='voice'/);assert.match(today,/activeAction==='add'/);assert.match(today,/activeAction===`postpone:\$\{item\.id\}`/);assert.match(today,/activeAction===`complete:\$\{item\.id\}`/);assert.match(calendar,/activeAction==='today'/);assert.doesNotMatch(calendar,/olderActive|newerActive|CALENDAR_PAGE_OLDER|CALENDAR_PAGE_NEWER/);assert.match(handler,/WIDGET_FEEDBACK_KEY/);assert.match(handler,/scheduleWidgetFeedbackReset/);assert.match(handler,/1500/);assert.match(handler,/Date\.now\(\)-Number\(value\.at\)<2000/);});
 
 
 test('asynchronous Google-status refreshes always reuse the latest submitted widget snapshot',()=>{
@@ -880,13 +856,11 @@ test('Today widget refresh is centralized for every commitment-store mutation',(
 
 test('Today widget header background and activity count stay neutral during button feedback',()=>{const source=fs.readFileSync('widgets/android/TodayWidget.tsx','utf8');const header=source.slice(source.indexOf('<FlexWidget style={{ width:\'match_parent\', height:34'),source.indexOf('<ListWidget'));const titleAndCount=header.slice(0,header.indexOf('<FlexWidget style={{ flexDirection:\'row\', alignItems:\'center\' }}>'));assert.match(header,/backgroundColor:backgroundColor as any/);assert.doesNotMatch(titleAndCount,/activeAction/);assert.doesNotMatch(titleAndCount,/backgroundColor:.*buttonBackgroundColor/);assert.doesNotMatch(titleAndCount,/text={activeAction/);});
 
-test('Calendar widget refresh preserves the page selected through week navigation',()=>{
-  const source=fs.readFileSync('lib/widgetSync.ts','utf8');
-  const start=source.indexOf('let requestedPageStart:number|undefined;');
-  const end=source.indexOf('if(forceRefresh||lastCalendarPageCacheSignature!==calendarInputSignature)',start);
-  const pageSelection=source.slice(start,end);
-  assert.ok(start>=0&&end>start,'widget sync must read the persisted page selection before rendering');
-  assert.match(pageSelection,/getItem\('flowos-calendar-widget-page-v2'\)/);
-  assert.match(pageSelection,/getCalendarWidgetPage\(allWeeks,requestedPageStart,now\)/);
-  assert.doesNotMatch(pageSelection,/getCalendarWidgetPage\(allWeeks\);/);
+test('Calendar widget renders the full cached timeline and prevents stale background overwrites',()=>{
+  const sync=fs.readFileSync('lib/widgetSync.ts','utf8');
+  const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
+  assert.match(sync,/const page=\{weeks:allWeeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false\}/);
+  assert.match(handler,/const page=\{weeks:data\.weeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false\}/);
+  assert.match(handler,/function todayData\(raw:string/);
+  assert.doesNotMatch(handler,/const remote=await refreshFromGoogle\(\)/);
 });
