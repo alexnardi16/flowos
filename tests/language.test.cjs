@@ -50,8 +50,10 @@ test('Memory macrosection and all active feature modules are removed',()=>{
   assert.equal(fs.existsSync('lib/memory.ts'),false);
   assert.equal(fs.existsSync('lib/memoryBackup.ts'),false);
   assert.doesNotMatch(notifications,/scheduleMemoryReminders|MEMORY_REMINDER_CHANNEL/);
-  assert.doesNotMatch(workspace,/GoogleMemoryBackup|memory-backup-/);
-  assert.doesNotMatch(edge,/memory-backup-save|memory-backup-load|flowos-memory-backup/);
+  assert.doesNotMatch(workspace,/saveGoogleMemoryBackup|loadGoogleMemoryBackup|memory-backup-save|memory-backup-load/);
+  assert.match(workspace,/deleteLegacyGoogleMemoryBackup/);
+  assert.doesNotMatch(edge,/memory-backup-save|memory-backup-load/);
+  assert.match(edge,/memory-backup-delete/);
   assert.match(root,/purgeLegacyMemoryFeatureData/);
   assert.match(root,/flowos:memory:v1/);
 });
