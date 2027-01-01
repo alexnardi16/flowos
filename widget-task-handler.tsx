@@ -4,7 +4,7 @@ import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { TodayWidget, type AndroidTodayWidgetProps } from './widgets/android/TodayWidget';
 import { CalendarWidget, type AndroidCalendarWidgetProps } from './widgets/android/CalendarWidget';
 import { buildCalendarWidgetData } from './lib/calendarWidgetData';
-import { getGoogleWorkspaceStatus, syncGoogleWorkspace } from './lib/googleWorkspace';
+import { syncGoogleWorkspace } from './lib/googleWorkspace';
 import { flushOfflineQueue, loadCommitmentById, loadCommitments, pushPendingToGoogle, saveCommitment, deleteCommitmentAlsoFromGoogle, removeCommitmentOnlyFromFlowOS } from './lib/commitmentsRepository';
 import { findBestVoiceMatch, type VoiceCommand } from './lib/voiceCommands';
 import type { Commitment } from './types';
@@ -186,12 +186,13 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
   }else if(props.widgetInfo.widgetName==='CalendarAndroidWidget'){
     let data=await loadCalendarCache(language);
     if(!data) {
-      props.renderWidget(<CalendarWidget weeks={[]} language={language} backgroundColor={calendarBackgroundColor} textColor={colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity)} buttonBackgroundColor={colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity)} buttonTextColor={colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity)}/>);
       let syncEnd=new Date(new Date().getFullYear()+1,11,31);
-      try { const status=await import('./lib/googleWorkspace').then(m=>m.getGoogleWorkspaceStatus()); if(status.range?.endDate)syncEnd=new Date(`${status.range.endDate}T23:59:59`); } catch(error) { recordDiagnostic('widget-calendar-range-load-failed',error,'warn'); }
-      let calendarNames:Map<string,string>|undefined;
-      try { const status=await getGoogleWorkspaceStatus(); calendarNames=new Map(status.calendars.map(calendar=>[calendar.google_calendar_id,friendlyCalendarName(calendar.summary,status.connection?.google_email,language)])); } catch {}
-      data=buildCalendarWidgetData(readCommitments(raw),syncEnd,new Date(),calendarNames,language,appearance.showCompletedCalendarEvents,appearance.showCompletedCalendarTasks);
+      try {
+        const cachedRange=await AsyncStorage.getItem('flowos-calendar-widget-range-v1');
+        if(cachedRange){const parsed=JSON.parse(cachedRange);if(parsed?.endDate){const candidate=new Date(`${parsed.endDate}T23:59:59`);if(Number.isFinite(candidate.getTime()))syncEnd=candidate;}}
+      } catch(error) { recordDiagnostic('widget-calendar-range-load-failed',error,'warn'); }
+      // Never wait for Google network requests while rendering a home-screen widget.
+      data=buildCalendarWidgetData(readCommitments(raw),syncEnd,new Date(),undefined,language,appearance.showCompletedCalendarEvents,appearance.showCompletedCalendarTasks);
       await saveCalendarCache(data,language);
     }
     const widgetCommitments=readCommitments(raw) as Commitment[];
