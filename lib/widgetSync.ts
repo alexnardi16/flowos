@@ -12,6 +12,14 @@ import { getLanguage, widgetStrings } from './i18n';
 import { activitySourceKey } from './activityColors';
 import { colorWithOpacity, getWidgetAppearance, sourceAppearanceColor } from './widgetAppearance';
 
+const CALENDAR_WIDGET_RANGE_KEY='flowos-calendar-widget-range-v1';
+function widgetDateKey(date:Date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
+function initialCalendarWidgetRange(now:Date){
+  const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  start.setDate(start.getDate()-((start.getDay()+6)%7));
+  const end=new Date(start);end.setDate(end.getDate()+55);
+  return {startDate:widgetDateKey(start),endDate:widgetDateKey(end)};
+}
 let lastTodayWidgetSignature:string|null=null;
 let lastCalendarInputSignature:string|null=null;
 let cachedCalendarWeeks:AndroidCalendarWeek[]|null=null;
@@ -60,8 +68,17 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       const { requestWidgetUpdate } = await import('react-native-android-widget');
       const { TodayWidget } = await import('../widgets/android/TodayWidget');
       const { CalendarWidget } = await import('../widgets/android/CalendarWidget');
-      let syncEndDate = new Date(now.getFullYear() + 1, 11, 31);
-      try { const cachedRange=await AsyncStorage.getItem('flowos-calendar-widget-range-v1'); if(cachedRange){const parsed=JSON.parse(cachedRange);if(parsed?.endDate)syncEndDate=new Date(`${parsed.endDate}T23:59:59`);} } catch {}
+      let calendarRange=initialCalendarWidgetRange(now);
+      try {
+        const cachedRange=await AsyncStorage.getItem(CALENDAR_WIDGET_RANGE_KEY);
+        if(cachedRange){
+          const parsed=JSON.parse(cachedRange);
+          if(parsed?.startDate&&parsed?.endDate&&Number.isFinite(new Date(`${parsed.startDate}T00:00:00`).getTime())&&Number.isFinite(new Date(`${parsed.endDate}T23:59:59`).getTime()))calendarRange={startDate:parsed.startDate,endDate:parsed.endDate};
+          else await AsyncStorage.setItem(CALENDAR_WIDGET_RANGE_KEY,JSON.stringify(calendarRange));
+        }else await AsyncStorage.setItem(CALENDAR_WIDGET_RANGE_KEY,JSON.stringify(calendarRange));
+      } catch(error){recordDiagnostic('widget-calendar-range-load-failed',error,'warn');}
+      const syncStartDate=new Date(`${calendarRange.startDate}T00:00:00`);
+      const syncEndDate=new Date(`${calendarRange.endDate}T23:59:59`);
       const todayTextColor=colorWithOpacity(appearance.today.textColor,appearance.today.textOpacity);
       const todayButtonBackgroundColor=colorWithOpacity(appearance.today.buttonBackgroundColor,appearance.today.buttonBackgroundOpacity);
       const todayButtonTextColor=colorWithOpacity(appearance.today.buttonTextColor,appearance.today.buttonTextOpacity);
@@ -83,6 +100,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       ]);
       const calendarInputSignature=JSON.stringify({
         commitments:calendarCommitmentSignature,
+        syncStartDate:syncStartDate.toISOString(),
         syncEndDate:syncEndDate.toISOString(),
         dateKey:glance.dateKey,
         language,
@@ -90,7 +108,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         appearance
       });
       if(calendarInputSignature!==lastCalendarInputSignature||!cachedCalendarWeeks||!cachedCalendarPayload){
-        const {weeks:rawWeeks}=buildCalendarWidgetData(commitments,syncEndDate,now,calendarNames,language,appearance.showCompletedCalendarEvents,appearance.showCompletedCalendarTasks,appearance.greyCompletedCalendarEvents,appearance.greyCompletedCalendarTasks);
+        const {weeks:rawWeeks}=buildCalendarWidgetData(commitments,syncEndDate,now,calendarNames,language,appearance.showCompletedCalendarEvents,appearance.showCompletedCalendarTasks,appearance.greyCompletedCalendarEvents,appearance.greyCompletedCalendarTasks,syncStartDate);
         cachedCalendarWeeks=rawWeeks.map(week=>({...week,days:week.days.map(day=>({...day,items:day.items.map(item=>{
           const source=commitmentById.get(item.id);
           return {...item,sourceColor:item.greyed?'#E5E7EB':source?sourceAppearanceColor(activitySourceKey(source),String(item.sourceColor),appearance):item.sourceColor};
