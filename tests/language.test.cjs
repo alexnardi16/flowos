@@ -39,7 +39,7 @@ assert.ok(capture.includes("t('Notifiche promemoria')"));
 assert.ok(fs.readFileSync('components/ManageSheet.tsx','utf8').includes("t('Notifiche promemoria')"));
 
 
-test('Memory macrosection and all active feature modules are removed',()=>{
+{
   const layout=fs.readFileSync('app/(tabs)/_layout.tsx','utf8');
   const root=fs.readFileSync('app/_layout.tsx','utf8');
   const notifications=fs.readFileSync('lib/notificationService.ts','utf8');
@@ -56,4 +56,4 @@ test('Memory macrosection and all active feature modules are removed',()=>{
   assert.match(edge,/memory-backup-delete/);
   assert.match(root,/purgeLegacyMemoryFeatureData/);
   assert.match(root,/flowos:memory:v1/);
-});
+}
