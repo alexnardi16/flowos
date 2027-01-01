@@ -804,3 +804,21 @@ test('Calendar widget renders the full cached timeline and prevents stale backgr
   assert.match(handler,/function todayData\(raw:string/);
   assert.doesNotMatch(handler,/const remote=await refreshFromGoogle\(\)/);
 });
+
+test('Calendar widget cache misses rebuild from local data without a blank placeholder or network wait',()=>{
+  const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
+  const start=handler.indexOf("}else if(props.widgetInfo.widgetName==='CalendarAndroidWidget'){");
+  const end=handler.indexOf("\n  }\n  if(pendingGoogleSync)",start);
+  const calendar=handler.slice(start,end);
+  assert.doesNotMatch(calendar,/weeks=\{\[\]\}/);
+  assert.doesNotMatch(calendar,/getGoogleWorkspaceStatus|refreshFromGoogle/);
+  assert.match(calendar,/flowos-calendar-widget-range-v1/);
+  assert.match(calendar,/buildCalendarWidgetData\(readCommitments\(raw\)/);
+});
+test('Calendar widget exposes each week date so Android can open at the current week',()=>{
+  const widget=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
+  const native=fs.readFileSync('plugins/withCalendarWidgetInitialPosition.js','utf8');
+  assert.match(widget,/clickActionData=\{\{ uri: `flowos:\/\/calendar\?date=\$\{week\.days\[0\]\?\.dateKey\}` \}\}/);
+  assert.match(native,/parsedUri\.getQueryParameter\("date"\)/);
+  assert.match(native,/setScrollPosition/);
+});
