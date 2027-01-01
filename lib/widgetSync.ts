@@ -109,7 +109,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         await AsyncStorage.setItem('flowos-calendar-widget-v2',payload);
       }
       // The native ListWidget scrolls the complete timeline directly.
-      const page={weeks:allWeeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false};
+      const page={weeks:allWeeks};
       const calendarTextColor=colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity);
       const calendarButtonBackgroundColor=colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity);
       const calendarButtonTextColor=colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity);
