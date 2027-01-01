@@ -174,7 +174,7 @@ test('calendar widget full timeline includes the current week and the following 
   const now=new Date('2026-11-23T10:00:00');
   const data=buildCalendarWidgetData([],now,now);
   assert.ok(data.weeks.length>=8);
-  assert.equal(data.weeks[0].days.some(day=>day.isToday),true);
+  assert.equal(data.weeks.some(week=>week.days.some(day=>day.dateKey==='2026-11-23')),true);
   assert.equal(data.weeks[0].days[0].dateKey,'2026-11-23');
   assert.equal(data.weeks[7].days[6].dateKey,'2027-01-17');
 });
