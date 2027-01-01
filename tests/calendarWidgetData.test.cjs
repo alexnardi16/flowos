@@ -170,6 +170,23 @@ test('List completion status is evaluated independently for each day of a multi-
 });
 
 
+test('calendar widget builds only the requested eight-week window and excludes activities outside it',()=>{
+  const now=new Date('2026-11-23T10:00:00');
+  const start=new Date('2026-11-23T00:00:00');
+  const end=new Date('2027-01-17T23:59:59');
+  const commitments=[
+    {id:'inside',title:'Inside range',kind:'task',status:'active',dueAt:'2026-12-01T10:00:00',durationMinutes:30,energy:'medium',context:'test',confidence:1},
+    {id:'outside',title:'Outside range',kind:'task',status:'active',dueAt:'2027-01-18T10:00:00',durationMinutes:30,energy:'medium',context:'test',confidence:1}
+  ];
+  const data=buildCalendarWidgetData(commitments,end,now,undefined,'it',true,false,false,false,start);
+  assert.equal(data.weeks.length,8);
+  assert.equal(data.weeks[0].days[0].dateKey,'2026-11-23');
+  assert.equal(data.weeks[7].days[6].dateKey,'2027-01-17');
+  const items=data.weeks.flatMap(week=>week.days).flatMap(day=>day.items);
+  assert.equal(items.some(item=>item.id==='inside'),true);
+  assert.equal(items.some(item=>item.id==='outside'),false);
+});
+
 test('calendar widget full timeline includes the current week and the following weeks without paging',()=>{
   const now=new Date('2026-11-23T10:00:00');
   const data=buildCalendarWidgetData([],now,now);
