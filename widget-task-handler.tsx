@@ -226,7 +226,7 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
     const cacheMatches=cached?.startDate===range.startDate&&cached?.endDate===range.endDate;
     if(cacheMatches){
       data={weeks:cached!.weeks};
-    }else if(calendarRangeExpansion&&cached?.startDate===calendarRangeExpansion.previousRange.startDate&&cached?.endDate===calendarRangeExpansion.previousRange.endDate){
+    }else if(calendarRangeExpansion&&cached&&cached.startDate===calendarRangeExpansion.previousRange.startDate&&cached.endDate===calendarRangeExpansion.previousRange.endDate){
       // Build only the newly requested eight-week chunk and retain the weeks
       // already rendered, avoiding a full timeline rebuild on each extension.
       const chunkStart=new Date(`${calendarRangeExpansion.addedStart}T00:00:00`);
