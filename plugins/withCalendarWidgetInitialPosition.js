@@ -68,7 +68,7 @@ module.exports = function withCalendarWidgetInitialPosition(config) {
                 String itemUri = clickData == null ? null : clickData.getString("uri");
                 if (itemUri == null) continue;
                 Uri parsedUri = Uri.parse(itemUri);
-                if (currentWeek.equals(parsedUri.getQueryParameter("week"))) {
+                if (currentWeek.equals(parsedUri.getQueryParameter("date"))) {
                     initialScrollPosition = itemIndex;
                     break;
                 }
