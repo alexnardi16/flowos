@@ -1,5 +1,4 @@
 const test=require('node:test');const assert=require('node:assert/strict');const {buildCalendarWidgetData}=require('../.test-dist-widget/lib/calendarWidgetData.js');
-const {getCalendarWidgetPage}=require('../.test-dist-widget/lib/calendarWidgetPaging.js');
 const {isVisibleInToday,isCompletedOnDate,isCompletedForDate}=require('../.test-dist-widget/lib/commitmentVisibility.js');const {buildActivitySourceColors,activitySourceColor}=require('../.test-dist-widget/lib/activityColors.js');
 
 test('calendar widget hides completed tasks by default and controls completed tasks and events independently',()=>{
@@ -171,17 +170,13 @@ test('List completion status is evaluated independently for each day of a multi-
 });
 
 
-test('default calendar widget page contains the current week and the following seven weeks even with a short sync range',()=>{
+test('calendar widget full timeline includes the current week and the following weeks without paging',()=>{
   const now=new Date('2026-11-23T10:00:00');
   const data=buildCalendarWidgetData([],now,now);
-  const page=getCalendarWidgetPage(data.weeks,undefined,now);
-  assert.equal(page.weeks.length,8);
-  assert.equal(page.weeks[0].days.some(day=>day.isToday),true);
-  const firstMonday=page.weeks[0].days[0].dateKey;
-  const lastSunday=page.weeks[7].days[6].dateKey;
-  assert.equal(firstMonday,'2026-11-23');
-  assert.equal(lastSunday,'2027-01-17');
+  assert.ok(data.weeks.length>=8);
+  assert.equal(data.weeks[0].days.some(day=>day.isToday),true);
+  assert.equal(data.weeks[0].days[0].dateKey,'2026-11-23');
+  assert.equal(data.weeks[7].days[6].dateKey,'2027-01-17');
 });
-
 
 test('calendar widget includes completed tasks when the dedicated setting is enabled',()=>{const now=new Date('2026-09-19T10:00:00');const data=buildCalendarWidgetData([{id:'1',title:'Done',kind:'task',status:'done',durationMinutes:30,energy:'medium',context:'test',confidence:1,dueAt:'2026-09-21T15:00:00'}],new Date('2026-09-30T23:59:59'),now,undefined,'it',true,true);assert.equal(data.weeks.flatMap(w=>w.days).flatMap(d=>d.items).some(item=>item.id==='1'),true);});
