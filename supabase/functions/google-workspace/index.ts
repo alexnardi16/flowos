@@ -163,7 +163,6 @@ Deno.serve(async(req)=>{if(req.method==="OPTIONS")return new Response("ok",{head
   }
   const backup=body.backup;
   if(!backup||typeof backup!=="object"||backup.userId!==userId)return json({error:"Backup non valido o appartenente a un altro account FlowOS."},400);
-   if(action==="memory-backup-save"&&(backup.version!==1||!backup.state||typeof backup.state!=="object"||!Array.isArray(backup.state.records)||!Array.isArray(backup.state.reflections)))return json({error:"Backup Memoria non valido."},400);
   const serialized=JSON.stringify(backup);
   if(serialized.length>100000)return json({error:"Il backup supera la dimensione massima consentita."},413);
   let fileId=existing?.id;
