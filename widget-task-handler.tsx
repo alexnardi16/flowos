@@ -153,7 +153,7 @@ async function runWidgetSync(){
 export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
   if(props.widgetAction==='WIDGET_CLICK'&&props.clickAction){
     const id=String((props.clickActionData as Record<string,unknown>|undefined)?.id??'');
-    const action=props.clickAction==='SYNC_GOOGLE'?'sync':props.clickAction==='CALENDAR_PAGE_TODAY'?'today':props.clickAction==='CALENDAR_PAGE_OLDER'?'older':props.clickAction==='CALENDAR_PAGE_NEWER'?'newer':props.clickAction==='OPEN_TODAY'?'today':props.clickAction==='OPEN_CALENDAR'?'calendar':props.clickAction==='OPEN_VOICE'?'voice':props.clickAction==='OPEN_CAPTURE'?'add':props.clickAction==='POSTPONE'?'postpone:'+id:props.clickAction==='COMPLETE'?'complete:'+id:null;
+    const action=props.clickAction==='SYNC_GOOGLE'?'sync':props.clickAction==='CALENDAR_PAGE_TODAY'?'today':props.clickAction==='OPEN_TODAY'?'today':props.clickAction==='OPEN_CALENDAR'?'calendar':props.clickAction==='OPEN_VOICE'?'voice':props.clickAction==='OPEN_CAPTURE'?'add':props.clickAction==='POSTPONE'?'postpone:'+id:props.clickAction==='COMPLETE'?'complete:'+id:null;
     if(action){const token=JSON.stringify({action,at:Date.now()});await AsyncStorage.setItem(WIDGET_FEEDBACK_KEY,token);scheduleWidgetFeedbackReset(props,token);}
   }
   if(props.widgetAction==='WIDGET_CLICK'&&props.clickAction==='OPEN_TODAY')await Linking.openURL('flowos://today').catch(()=>undefined);
