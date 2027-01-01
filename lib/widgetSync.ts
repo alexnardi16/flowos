@@ -123,7 +123,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       });
       if(forceRefresh||calendarRenderSignature!==lastCalendarRenderedSignature){
         await requestWidgetUpdate({widgetName:'CalendarAndroidWidget',renderWidget:()=>React.createElement(CalendarWidget,{
-          weeks:page.weeks,hasOlderWeeks:page.hasOlderWeeks,hasNewerWeeks:page.hasNewerWeeks,language,
+          weeks:page.weeks,language,
           backgroundColor:calendarBackgroundColor,textColor:calendarTextColor,
           buttonBackgroundColor:calendarButtonBackgroundColor,buttonTextColor:calendarButtonTextColor,activeAction,density:appearance.density,borderColor:widgetBorderColor,surfaceColor:widgetSurfaceColor,todaySurfaceColor:widgetTodaySurfaceColor
         })});
