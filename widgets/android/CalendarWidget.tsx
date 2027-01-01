@@ -5,7 +5,7 @@ import { FlexWidget, ImageWidget, ListWidget, TextWidget } from 'react-native-an
 export type AndroidCalendarItem = { id: string; title: string; kind:string; time: string; duration?: string; greyed?:boolean; sourceColor: any; priority?: number; multiDaySegment?: 'start'|'middle'|'end' };
 export type AndroidCalendarDay = { dateKey: string; label: string; isToday: boolean; items: AndroidCalendarItem[] };
 export type AndroidCalendarWeek = { title: string; days: AndroidCalendarDay[] };
-export type AndroidCalendarWidgetProps = { weeks: AndroidCalendarWeek[]; hasOlderWeeks?: boolean; hasNewerWeeks?: boolean; isLoading?: boolean; loadingProgress?: number; language?: Language; backgroundColor?: string; textColor?: string; buttonBackgroundColor?: string; buttonTextColor?: string; density?: 'comfortable'|'balanced'|'compact'; borderColor?:string; surfaceColor?:string; todaySurfaceColor?:string; activeNavigation?:'older'|'newer'|null;activeAction?:string|null };
+export type AndroidCalendarWidgetProps = { weeks: AndroidCalendarWeek[]; isLoading?: boolean; loadingProgress?: number; language?: Language; backgroundColor?: string; textColor?: string; buttonBackgroundColor?: string; buttonTextColor?: string; density?: 'comfortable'|'balanced'|'compact'; borderColor?:string; surfaceColor?:string; todaySurfaceColor?:string;activeAction?:string|null };
 
 const BG = '#F1F4FF';
 const INK = '#172033';
@@ -82,10 +82,8 @@ function weekHeight(week: AndroidCalendarWeek,density:'comfortable'|'balanced'|'
   return Math.max(density==='compact'?76:density==='comfortable'?112:92,...week.days.map(day=>dayHeight(day,density)));
 }
 
-export function CalendarWidget({ weeks, hasOlderWeeks=false, hasNewerWeeks=false, isLoading=false, loadingProgress=0, language='it', backgroundColor=BG, textColor=INK, buttonBackgroundColor=PRIMARY, buttonTextColor='#FFFFFF', density='balanced', borderColor=BORDER, surfaceColor='#FFFFFF', todaySurfaceColor='#E8ECFF', activeNavigation=null,activeAction=null }: AndroidCalendarWidgetProps) {
+export function CalendarWidget({ weeks, isLoading=false, loadingProgress=0, language='it', backgroundColor=BG, textColor=INK, buttonBackgroundColor=PRIMARY, buttonTextColor='#FFFFFF', density='balanced', borderColor=BORDER, surfaceColor='#FFFFFF', todaySurfaceColor='#E8ECFF',activeAction=null }: AndroidCalendarWidgetProps) {
   const labels=widgetStrings(language);
-  const olderActive=activeAction==='older'||activeNavigation==='older';
-  const newerActive=activeAction==='newer'||activeNavigation==='newer';
   return (
     <FlexWidget
       style={{ width: 'match_parent', height: 'match_parent', padding: 8, backgroundColor:backgroundColor as any, borderRadius: 20, flexDirection: 'column' }}
