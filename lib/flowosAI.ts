@@ -13,7 +13,7 @@ export async function getFlowOSAIAPIKey(id:FlowOSAIProviderId){secureOnly();retu
 export async function hasFlowOSAIAPIKey(id:FlowOSAIProviderId){try{return Boolean(await getFlowOSAIAPIKey(id));}catch{return false;}}
 export async function deleteFlowOSAIAPIKey(id:FlowOSAIProviderId){secureOnly();await SecureStore.deleteItemAsync(keyName(id));}
 export type FlowOSAIGenerationOptions={maxOutputTokens?:number;timeoutMs?:number};
-function isGeminiCapacityError(error:unknown){const message=error instanceof Error?error.message:String(error??'');return /HTTP 503|UNAVAILABLE|high demand|overload|temporarily unavailable|capacity/i.test(message);}
+function isGeminiCapacityError(error:unknown){const message=error instanceof Error?error.message:String(error??'');return /HTTP 503|UNAVAILABLE|high demand|overload|temporarily unavailable|capacity|timeout|tempo massimo/i.test(message);}
 const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 async function requestPayload(s:FlowOSAISettings,key:string,prompt:string,options:FlowOSAIGenerationOptions={}){
   const maxOutputTokens=Math.max(32,Math.min(4096,Math.floor(options.maxOutputTokens??1024)));
