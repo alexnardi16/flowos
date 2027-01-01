@@ -208,7 +208,7 @@ test('Calendar app and widget use the same shared timeline range',()=>{
   const app=fs.readFileSync('app/(tabs)/calendar.tsx','utf8');
   const widget=fs.readFileSync('lib/calendarWidgetData.ts','utf8');
   assert.match(app,/buildCalendarTimeline\(commitments,syncEnd,now\)/);
-  assert.match(widget,/buildCalendarTimeline\(commitments,effectiveEndDate,now\)/);
+  assert.match(widget,/buildCalendarTimeline\(commitments,new Date\(Math.max\(requestedEndTime,minimumEndDate.getTime\(\)\)\),now\)/);
   assert.match(widget,/const minimumEndDate=new Date\(now\.getTime\(\)\+55\*24\*60\*60\*1000\)/);
   assert.doesNotMatch(app,/const monday=new Date\(now\.getFullYear\(\),0,1\)/);
 });
