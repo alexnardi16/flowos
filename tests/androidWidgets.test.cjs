@@ -157,6 +157,8 @@ test('Calendar widget scrolls natively and exposes incremental previous and next
   assert.match(source,/weeks\.map\(week =>/);
   assert.match(source,/clickAction="CALENDAR_LOAD_PREVIOUS"/);
   assert.match(source,/clickAction="CALENDAR_LOAD_NEXT"/);
+  assert.ok(source.indexOf('clickAction="CALENDAR_LOAD_PREVIOUS"')<source.indexOf('<ListWidget'));
+  assert.ok(source.indexOf('clickAction="CALENDAR_LOAD_NEXT"')>source.indexOf('</ListWidget>'));
   assert.match(sync,/weeks:page\.weeks/);
   assert.match(handler,/weeks:data\.weeks/);
   assert.match(handler,/addedStart/);
