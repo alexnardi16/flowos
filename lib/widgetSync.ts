@@ -117,7 +117,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         const savedPageStart=await AsyncStorage.getItem('flowos-calendar-widget-page-v2');
         if(savedPageStart!==null&&Number.isFinite(Number(savedPageStart)))requestedPageStart=Number(savedPageStart);
       }catch(error){recordDiagnostic('calendar-widget-page-selection-read-failed',error,'warn');}
-      const page=getCalendarWidgetPage(allWeeks,requestedPageStart,now);
+      const page={weeks:allWeeks,startIndex:0,hasOlderWeeks:false,hasNewerWeeks:false};
       if(forceRefresh||lastCalendarPageCacheSignature!==calendarInputSignature){
         const pageCache=buildCalendarWidgetPageCache(allWeeks,language,now);
         try{await AsyncStorage.multiSet(pageCache.entries);await AsyncStorage.setItem(CALENDAR_WIDGET_PAGE_CACHE_META_KEY,pageCache.metadata);lastCalendarPageCacheSignature=calendarInputSignature;}catch(error){recordDiagnostic('calendar-widget-page-cache-write-failed',error,'warn');}
@@ -128,10 +128,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       const calendarButtonBackgroundColor=colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity);
       const calendarButtonTextColor=colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity);
       const calendarRenderSignature=JSON.stringify({
-        startIndex:page.startIndex,
         weeks:page.weeks,
-        hasOlderWeeks:page.hasOlderWeeks,
-        hasNewerWeeks:page.hasNewerWeeks,
         language,
         backgroundColor:calendarBackgroundColor,
         textColor:calendarTextColor,
