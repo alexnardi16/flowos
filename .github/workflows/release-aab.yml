@@ -1,6 +1,7 @@
 name: Production Android AAB
 
 # Continuous production build validation after the FlowOS feature and widget cleanup.
+# Validation run for the January 2027 widget and AI fixes.
 # A push to this workflow file also starts a fresh production AAB build.
 # Fresh production rebuild requested again on 2026-12-27 at 18:56 CET.
 
