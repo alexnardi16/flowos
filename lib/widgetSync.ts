@@ -89,7 +89,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
         calendarNames:calendarNames?[...calendarNames.entries()]:null,
         appearance
       });
-      if(forceRefresh||calendarInputSignature!==lastCalendarInputSignature||!cachedCalendarWeeks||!cachedCalendarPayload){
+      if(calendarInputSignature!==lastCalendarInputSignature||!cachedCalendarWeeks||!cachedCalendarPayload){
         const {weeks:rawWeeks}=buildCalendarWidgetData(commitments,syncEndDate,now,calendarNames,language,appearance.showCompletedCalendarEvents,appearance.showCompletedCalendarTasks,appearance.greyCompletedCalendarEvents,appearance.greyCompletedCalendarTasks);
         cachedCalendarWeeks=rawWeeks.map(week=>({...week,days:week.days.map(day=>({...day,items:day.items.map(item=>{
           const source=commitmentById.get(item.id);
@@ -114,7 +114,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       const calendarButtonBackgroundColor=colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity);
       const calendarButtonTextColor=colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity);
       const calendarRenderSignature=JSON.stringify({
-        weeks:page.weeks,
+        input:calendarInputSignature,
         language,
         backgroundColor:calendarBackgroundColor,
         textColor:calendarTextColor,
