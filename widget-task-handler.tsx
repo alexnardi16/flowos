@@ -44,8 +44,41 @@ function todayData(raw:string|null,language='it' as import('./lib/i18n').Languag
     .map((item:any)=>{const date=item.scheduledAt??item.dueAt;return {id:item.id,title:item.title,time:item.allDay?'':(()=>{const start=new Date(date);const end=new Date(start.getTime()+Math.max(1,item.durationMinutes||1)*60000);const locale=language==='it'?'it-IT':language==='fr'?'fr-FR':language==='es'?'es-ES':'en-US';const fmt=(d:Date)=>d.toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'});return `${fmt(start)} - ${fmt(end)}`;})(),kind:kindLabel(item.kind,language),duration:item.kind==='task'&&!item.allDay?`${({it:'Durata',en:'Duration',fr:'Durée',es:'Duración'} as const)[language]}: ${formatDurationLabel(item as Commitment)}`:undefined,priority:item.kind==='task'?item.priority:undefined,sourceColor:sourceAppearanceColor(activitySourceKey(item as Commitment),activitySourceColor(item as Commitment,sourceColors),appearance)};});
   return{items};
 }
-async function loadCalendarCache(language:string){try{const raw=await AsyncStorage.getItem(CALENDAR_CACHE_KEY);if(!raw)return null;const parsed=JSON.parse(raw);return parsed?.dateKey===dateKey(new Date())&&parsed?.language===language&&Array.isArray(parsed?.weeks)?{weeks:parsed.weeks as AndroidCalendarWidgetProps['weeks']}:null;}catch{return null;}}
-async function saveCalendarCache(data:AndroidCalendarWidgetProps,language:string){try{await AsyncStorage.setItem(CALENDAR_CACHE_KEY,JSON.stringify({dateKey:dateKey(new Date()),language,...data}));}catch{}}
+const CALENDAR_RANGE_KEY='flowos-calendar-widget-range-v1';
+type CalendarWidgetRange={startDate:string;endDate:string};
+function widgetDateKey(date:Date){return dateKey(date);}
+function initialCalendarWidgetRange(now:Date):CalendarWidgetRange{
+  const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  start.setDate(start.getDate()-((start.getDay()+6)%7));
+  const end=new Date(start);end.setDate(end.getDate()+55);
+  return {startDate:widgetDateKey(start),endDate:widgetDateKey(end)};
+}
+async function readCalendarWidgetRange():Promise<CalendarWidgetRange>{
+  const fallback=initialCalendarWidgetRange(new Date());
+  try{
+    const raw=await AsyncStorage.getItem(CALENDAR_RANGE_KEY);
+    if(raw){const parsed=JSON.parse(raw);if(parsed?.startDate&&parsed?.endDate&&Number.isFinite(new Date(`${parsed.startDate}T00:00:00`).getTime())&&Number.isFinite(new Date(`${parsed.endDate}T23:59:59`).getTime()))return {startDate:parsed.startDate,endDate:parsed.endDate};}
+    await AsyncStorage.setItem(CALENDAR_RANGE_KEY,JSON.stringify(fallback));
+  }catch(error){recordDiagnostic('widget-calendar-range-load-failed',error,'warn');}
+  return fallback;
+}
+async function extendCalendarWidgetRange(direction:'previous'|'next'){
+  const current=await readCalendarWidgetRange();
+  const next={...current};
+  let addedStart:string,addedEnd:string;
+  if(direction==='previous'){
+    const start=new Date(`${current.startDate}T12:00:00`);start.setDate(start.getDate()-56);
+    next.startDate=widgetDateKey(start);addedStart=next.startDate;
+    const end=new Date(`${current.startDate}T12:00:00`);end.setDate(end.getDate()-1);addedEnd=widgetDateKey(end);
+  }else{
+    const start=new Date(`${current.endDate}T12:00:00`);start.setDate(start.getDate()+1);addedStart=widgetDateKey(start);
+    const end=new Date(`${current.endDate}T12:00:00`);end.setDate(end.getDate()+56);next.endDate=widgetDateKey(end);addedEnd=next.endDate;
+  }
+  await AsyncStorage.setItem(CALENDAR_RANGE_KEY,JSON.stringify(next));
+  return {range:next,previousRange:current,addedStart,addedEnd};
+}
+async function loadCalendarCache(language:string){try{const raw=await AsyncStorage.getItem(CALENDAR_CACHE_KEY);if(!raw)return null;const parsed=JSON.parse(raw);return parsed?.dateKey===dateKey(new Date())&&parsed?.language===language&&Array.isArray(parsed?.weeks)?{weeks:parsed.weeks as AndroidCalendarWidgetProps['weeks'],startDate:parsed.startDate as string|undefined,endDate:parsed.endDate as string|undefined}:null;}catch{return null;}}
+async function saveCalendarCache(data:AndroidCalendarWidgetProps,language:string,range:CalendarWidgetRange){try{await AsyncStorage.setItem(CALENDAR_CACHE_KEY,JSON.stringify({dateKey:dateKey(new Date()),language,startDate:range.startDate,endDate:range.endDate,...data}));}catch{}}
 async function refreshFromGoogle(){
   await flushOfflineQueue();
   await syncGoogleWorkspace();
@@ -162,6 +195,9 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
   else if(props.widgetAction==='WIDGET_CLICK'&&props.clickAction==='OPEN_CAPTURE')await Linking.openURL('flowos://capture').catch(()=>undefined);
 
 
+  let calendarRangeExpansion:{range:CalendarWidgetRange;previousRange:CalendarWidgetRange;addedStart:string;addedEnd:string}|null=null;
+  if(props.widgetAction==='WIDGET_CLICK'&&props.clickAction==='CALENDAR_LOAD_PREVIOUS')calendarRangeExpansion=await extendCalendarWidgetRange('previous');
+  else if(props.widgetAction==='WIDGET_CLICK'&&props.clickAction==='CALENDAR_LOAD_NEXT')calendarRangeExpansion=await extendCalendarWidgetRange('next');
   let pendingGoogleSync:Promise<void>|null=null;
   let refreshBothWidgetsAfterGoogleSync=false;
   if(props.widgetAction==='WIDGET_CLICK'){
@@ -184,24 +220,33 @@ export async function widgetTaskHandler(props:WidgetTaskHandlerProps){
     const data=todayData(raw,language,appearance);
     switch(props.widgetAction){case 'WIDGET_ADDED':case 'WIDGET_UPDATE':case 'WIDGET_RESIZED':case 'WIDGET_CLICK':props.renderWidget(<TodayWidget {...data} language={language} backgroundColor={todayBackgroundColor} textColor={colorWithOpacity(appearance.today.textColor,appearance.today.textOpacity)} buttonBackgroundColor={colorWithOpacity(appearance.today.buttonBackgroundColor,appearance.today.buttonBackgroundOpacity)} buttonTextColor={colorWithOpacity(appearance.today.buttonTextColor,appearance.today.buttonTextOpacity)} transparentUnusedSpace={appearance.todayTransparentUnusedSpace} activeAction={activeAction}/>);break;default:break;}
   }else if(props.widgetInfo.widgetName==='CalendarAndroidWidget'){
-    let data=await loadCalendarCache(language);
-    if(!data) {
-      let syncEnd=new Date(new Date().getFullYear()+1,11,31);
-      try {
-        const cachedRange=await AsyncStorage.getItem('flowos-calendar-widget-range-v1');
-        if(cachedRange){const parsed=JSON.parse(cachedRange);if(parsed?.endDate){const candidate=new Date(`${parsed.endDate}T23:59:59`);if(Number.isFinite(candidate.getTime()))syncEnd=candidate;}}
-      } catch(error) { recordDiagnostic('widget-calendar-range-load-failed',error,'warn'); }
-      // Never wait for Google network requests while rendering a home-screen widget.
-      data=buildCalendarWidgetData(readCommitments(raw),syncEnd,new Date(),undefined,language,appearance.showCompletedCalendarEvents,appearance.showCompletedCalendarTasks);
-      await saveCalendarCache(data,language);
+    const range=calendarRangeExpansion?.range??await readCalendarWidgetRange();
+    let cached=await loadCalendarCache(language);
+    let data:AndroidCalendarWidgetProps;
+    const cacheMatches=cached?.startDate===range.startDate&&cached?.endDate===range.endDate;
+    if(cacheMatches){
+      data={weeks:cached!.weeks};
+    }else if(calendarRangeExpansion&&cached?.startDate===calendarRangeExpansion.previousRange.startDate&&cached?.endDate===calendarRangeExpansion.previousRange.endDate){
+      // Build only the newly requested eight-week chunk and retain the weeks
+      // already rendered, avoiding a full timeline rebuild on each extension.
+      const chunkStart=new Date(`${calendarRangeExpansion.addedStart}T00:00:00`);
+      const chunkEnd=new Date(`${calendarRangeExpansion.addedEnd}T23:59:59`);
+      const chunk=buildCalendarWidgetData(readCommitments(raw),chunkEnd,new Date(),undefined,language,appearance.showCompletedCalendarEvents,appearance.showCompletedCalendarTasks,appearance.greyCompletedCalendarEvents,appearance.greyCompletedCalendarTasks,chunkStart);
+      const weeks=[...cached.weeks,...chunk.weeks].sort((a,b)=>(a.days[0]?.dateKey??'').localeCompare(b.days[0]?.dateKey??''));
+      data={weeks};
+      await saveCalendarCache(data,language,range);
+    }else{
+      const syncStart=new Date(`${range.startDate}T00:00:00`);
+      const syncEnd=new Date(`${range.endDate}T23:59:59`);
+      // Render from local storage only. No Google request is made here.
+      data=buildCalendarWidgetData(readCommitments(raw),syncEnd,new Date(),undefined,language,appearance.showCompletedCalendarEvents,appearance.showCompletedCalendarTasks,appearance.greyCompletedCalendarEvents,appearance.greyCompletedCalendarTasks,syncStart);
+      await saveCalendarCache(data,language,range);
     }
     const widgetCommitments=readCommitments(raw) as Commitment[];
     const commitmentById=new Map(widgetCommitments.map(item=>[item.id,item]));
     const sourceColors=buildActivitySourceColors(widgetCommitments);
     data={weeks:data.weeks.map(week=>({...week,days:week.days.map(day=>({...day,items:day.items.map(item=>{const source=commitmentById.get(item.id);return source?{...item,sourceColor:sourceAppearanceColor(activitySourceKey(source),activitySourceColor(source,sourceColors),appearance)}:item;})}))}))};
-    // ListWidget is a native vertically scrollable list: render the complete timeline.
-    const page={weeks:data.weeks};
-    switch(props.widgetAction){case 'WIDGET_ADDED':case 'WIDGET_UPDATE':case 'WIDGET_RESIZED':case 'WIDGET_CLICK':props.renderWidget(<CalendarWidget weeks={page.weeks} activeAction={activeAction} language={language} backgroundColor={calendarBackgroundColor} textColor={colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity)} buttonBackgroundColor={colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity)} buttonTextColor={colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity)}/>);break;default:break;}
+    switch(props.widgetAction){case 'WIDGET_ADDED':case 'WIDGET_UPDATE':case 'WIDGET_RESIZED':case 'WIDGET_CLICK':props.renderWidget(<CalendarWidget weeks={data.weeks} activeAction={activeAction} language={language} backgroundColor={calendarBackgroundColor} textColor={colorWithOpacity(appearance.calendar.textColor,appearance.calendar.textOpacity)} buttonBackgroundColor={colorWithOpacity(appearance.calendar.buttonBackgroundColor,appearance.calendar.buttonBackgroundOpacity)} buttonTextColor={colorWithOpacity(appearance.calendar.buttonTextColor,appearance.calendar.buttonTextOpacity)}/>);break;default:break;}
 
   }
   if(pendingGoogleSync)await pendingGoogleSync.catch(error=>recordDiagnostic('widget-action-google-push-failed',error,'warn'));
