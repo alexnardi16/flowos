@@ -17,7 +17,7 @@ function widgetDateKey(date:Date){return `${date.getFullYear()}-${String(date.ge
 function initialCalendarWidgetRange(now:Date){
   const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   start.setDate(start.getDate()-((start.getDay()+6)%7));
-  const end=new Date(start);end.setDate(end.getDate()+55);
+  const end=new Date(start);end.setDate(end.getDate()+83);
   return {startDate:widgetDateKey(start),endDate:widgetDateKey(end)};
 }
 let lastTodayWidgetSignature:string|null=null;
@@ -68,15 +68,7 @@ async function performWidgetSync(commitments: Commitment[], now: Date = new Date
       const { requestWidgetUpdate } = await import('react-native-android-widget');
       const { TodayWidget } = await import('../widgets/android/TodayWidget');
       const { CalendarWidget } = await import('../widgets/android/CalendarWidget');
-      let calendarRange=initialCalendarWidgetRange(now);
-      try {
-        const cachedRange=await AsyncStorage.getItem(CALENDAR_WIDGET_RANGE_KEY);
-        if(cachedRange){
-          const parsed=JSON.parse(cachedRange);
-          if(parsed?.startDate&&parsed?.endDate&&Number.isFinite(new Date(`${parsed.startDate}T00:00:00`).getTime())&&Number.isFinite(new Date(`${parsed.endDate}T23:59:59`).getTime()))calendarRange={startDate:parsed.startDate,endDate:parsed.endDate};
-          else await AsyncStorage.setItem(CALENDAR_WIDGET_RANGE_KEY,JSON.stringify(calendarRange));
-        }else await AsyncStorage.setItem(CALENDAR_WIDGET_RANGE_KEY,JSON.stringify(calendarRange));
-      } catch(error){recordDiagnostic('widget-calendar-range-load-failed',error,'warn');}
+      const calendarRange=initialCalendarWidgetRange(now);
       const syncStartDate=new Date(`${calendarRange.startDate}T00:00:00`);
       const syncEndDate=new Date(`${calendarRange.endDate}T23:59:59`);
       const todayTextColor=colorWithOpacity(appearance.today.textColor,appearance.today.textOpacity);
