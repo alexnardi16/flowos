@@ -78,20 +78,15 @@ test('Completed Calendar tasks and events have independent grey styling preferen
   assert.match(data,/greyed:item\.status==='done'/);
 });
 
-test('Android Calendar widget always sizes root and list to the real launcher bounds',()=>{
+test('Android Calendar widget shows twelve weeks without previous/next paging controls',()=>{
   const source=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
+  const sync=fs.readFileSync('lib/widgetSync.ts','utf8');
   const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
-  assert.match(source,/WEEK_BOTTOM_PADDING = 10/);
-  assert.match(source,/weekContainerHeight = height \+ \(week.title \? 14 : 0\) \+ 4 \+ WEEK_BOTTOM_PADDING/);
-  assert.match(source,/width: 'match_parent', height: 'match_parent', padding: 8/);
-  assert.match(source,/<ListWidget style=\{\{ width: 'match_parent', height: 'match_parent'/);
-  assert.match(source,/clickAction="CALENDAR_LOAD_PREVIOUS"/);
-  assert.match(source,/clickAction="CALENDAR_LOAD_NEXT"/);
-  assert.ok(source.indexOf('clickAction="CALENDAR_LOAD_PREVIOUS"')>source.indexOf('<ListWidget'));
-  assert.ok(source.indexOf('clickAction="CALENDAR_LOAD_NEXT"')<source.lastIndexOf('</ListWidget>'));
-  assert.doesNotMatch(source,/listHeight\(/);
-  assert.doesNotMatch(source,/heightDp/);
-  assert.doesNotMatch(handler,/CalendarWidget[^>]*heightDp=/);
+  assert.match(source,/<ListWidget style=\\{\\{ width: 'match_parent', height: 'match_parent'/);
+  assert.doesNotMatch(source,/CALENDAR_LOAD_PREVIOUS|CALENDAR_LOAD_NEXT|olderWeeks|newerWeeks/);
+  assert.match(sync,/end\\.setDate\\(end\\.getDate\\(\\)\\+83\\)/);
+  assert.match(handler,/end\\.setDate\\(end\\.getDate\\(\\)\\+83\\)/);
+  assert.doesNotMatch(handler,/CALENDAR_LOAD_PREVIOUS|CALENDAR_LOAD_NEXT|extendCalendarWidgetRange/);
 });
 
 test('vertical app scrolling keeps its indicator persistent',()=>{
