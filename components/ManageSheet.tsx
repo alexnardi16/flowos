@@ -352,11 +352,16 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
           <Choice label={t('🚆 Sui mezzi')} active={markers.place==='transport'} onPress={()=>setMarkers(v=>({...v,place:v.place==='transport'?null:'transport'}))}/>
           <Choice label={t('🌍 Ovunque')} active={markers.place==='anywhere'} onPress={()=>setMarkers(v=>({...v,place:v.place==='anywhere'?null:'anywhere'}))}/>
         </View>
+        <View style={styles.timeChoices}>
+          <Choice compact label={`🌅 ${t('Mattina')}`} active={markers.timeOfDay==='morning'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='morning'?null:'morning'}))}/>
+          <Choice compact label={`☀️ ${t('Pomeriggio')}`} active={markers.timeOfDay==='afternoon'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='afternoon'?null:'afternoon'}))}/>
+          <Choice compact label={`🌇 ${t('Sera')}`} active={markers.timeOfDay==='evening'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='evening'?null:'evening'}))}/>
+          <Choice compact label={`🌙 ${t('Notte')}`} active={markers.timeOfDay==='night'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='night'?null:'night'}))}/>
+        </View>
         <View style={styles.rowWrap}>
-          <Choice label={t('Mattina')} active={markers.timeOfDay==='morning'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='morning'?null:'morning'}))}/>
-          <Choice label={t('Pomeriggio')} active={markers.timeOfDay==='afternoon'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='afternoon'?null:'afternoon'}))}/>
-          <Choice label={t('Sera')} active={markers.timeOfDay==='evening'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='evening'?null:'evening'}))}/>
-          <Choice label={t('Notte')} active={markers.timeOfDay==='night'} onPress={()=>setMarkers(v=>({...v,timeOfDay:v.timeOfDay==='night'?null:'night'}))}/>
+          <Choice label={`⚡ ${t('Breve')}`} active={markers.duration==='short'} onPress={()=>setMarkers(v=>({...v,duration:v.duration==='short'?null:'short'}))}/>
+          <Choice label={`🕒 ${t('Media')}`} active={markers.duration==='medium'} onPress={()=>setMarkers(v=>({...v,duration:v.duration==='medium'?null:'medium'}))}/>
+          <Choice label={`⏳ ${t('Lunga')}`} active={markers.duration==='long'} onPress={()=>setMarkers(v=>({...v,duration:v.duration==='long'?null:'long'}))}/>
         </View>
         <View style={styles.rowWrap}>
           <Choice label={t('💻 Online')} active={markers.online} onPress={()=>setMarkers(v=>({...v,online:!v.online,travel:false}))}/>
@@ -388,7 +393,7 @@ export function ManageSheet({ item, onClose }: { item: Commitment; onClose: () =
       {datePickerTarget ? <DateTimePicker value={new Date(`${datePickerTarget === 'start' ? dateStr : datePickerTarget === 'end' ? endDate : repeatUntil || dateStr}T12:00:00`)} mode="date" presentation="dialog" locale={localeForLanguage(language)} onValueChange={(_, selectedDate) => handleDatePicked(selectedDate)} onDismiss={() => setDatePickerTarget(null)}/> : null}
     </ScrollView><View style={[styles.stickyFooter,{paddingBottom:Math.max(insets.bottom,16)+12}]}><Button secondary label={t('Annulla')} onPress={()=>void requestClose()} disabled={busy}/><Button label={t('Salva modifiche')} onPress={() => void save()} loading={busy} disabled={busy}/></View></View>
   </Modal>}
-function Choice({label, active, onPress}:{label:string;active:boolean;onPress:()=>void}) { return <Pressable onPress={onPress} style={[styles.choice, active && styles.choiceActive]}><Text style={[styles.choiceText, active && styles.choiceTextActive]}>{label}</Text></Pressable>; }
+function Choice({label, active, onPress, compact=false}:{label:string;active:boolean;onPress:()=>void;compact?:boolean}) { return <Pressable onPress={onPress} style={[styles.choice,compact&&styles.timeChoice, active && styles.choiceActive]}><Text numberOfLines={1} adjustsFontSizeToFit style={[styles.choiceText,compact&&styles.timeChoiceText, active && styles.choiceTextActive]}>{label}</Text></Pressable>; }
 type FieldProps = {label:string; value:string; onChangeText:(value:string)=>void; required?:boolean; multiline?:boolean; autoGrow?:boolean; placeholder?:string; keyboardType?:'default'|'number-pad'|'url'; autoCapitalize?:'none'|'sentences'; fixedLabel?:boolean; singleLineLabel?:boolean};
 function Field({label,value,onChangeText,required,multiline,autoGrow,placeholder,keyboardType,autoCapitalize,fixedLabel,singleLineLabel}:FieldProps) { const [contentHeight,setContentHeight]=useState(48); const {appFontSize}=useAppDensity(); const textScale=getTypeScale(appFontSize); return <View style={styles.field}><Text numberOfLines={singleLineLabel ? 1 : undefined} style={[fixedLabel ? styles.fieldLabelFixed : styles.fieldLabel,{fontSize:textScale.label}]}>{label}{required ? <Text style={styles.required}> *</Text> : null}</Text><TextInput value={value} onChangeText={onChangeText} multiline={Boolean(multiline||autoGrow)} scrollEnabled={autoGrow?false:undefined} onContentSizeChange={autoGrow?event=>setContentHeight(Math.max(48,event.nativeEvent.contentSize.height)):undefined} placeholder={placeholder} placeholderTextColor="#979DAE" keyboardType={keyboardType} autoCapitalize={autoCapitalize} style={[styles.input,{fontSize:textScale.body},multiline&&!autoGrow&&styles.multiline,autoGrow&&{height:contentHeight,minHeight:48,textAlignVertical:'top'}]}/></View>; }
 
@@ -437,6 +442,9 @@ const styles = StyleSheet.create({
   durationLabel:{fontSize:11,fontWeight:'700',color:palette.muted,marginBottom:4,marginTop:8},
   rowBetween:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:13},
   choices:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:12},
+  timeChoices:{flexDirection:'row',flexWrap:'nowrap',gap:5,marginTop:8},
+  timeChoice:{flex:1,minWidth:0,paddingHorizontal:3,paddingVertical:9,alignItems:'center'},
+  timeChoiceText:{fontSize:11},
   choice:{borderRadius:99,paddingHorizontal:12,paddingVertical:9,backgroundColor:palette.soft,borderWidth:1,borderColor:palette.border},
   choiceActive:{backgroundColor:palette.primary,borderColor:palette.primary},
   choiceText:{fontSize:13,fontWeight:'700',color:palette.ink},
