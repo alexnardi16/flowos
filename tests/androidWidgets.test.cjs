@@ -147,22 +147,16 @@ test('Core macrosection labels and activity-card labels are localized',()=>{
   assert.doesNotMatch(plan,/return 'Data e ora non definite'/);
 });
 
-test('Calendar widget scrolls natively and exposes incremental previous and next week chunks',()=>{
+test('Calendar widget shows twelve weeks without paging controls',()=>{
   const source=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
   const sync=fs.readFileSync('lib/widgetSync.ts','utf8');
   const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
-  assert.match(source,/<ListWidget style=\{\{ width: 'match_parent', flex: 1/);
+  assert.match(source,/<ListWidget style=\{\{ width: 'match_parent', height: 'match_parent'/);
   assert.match(source,/weeks\.map\(week =>/);
-  assert.match(source,/clickAction="CALENDAR_LOAD_PREVIOUS"/);
-  assert.match(source,/clickAction="CALENDAR_LOAD_NEXT"/);
-  assert.ok(source.indexOf('clickAction="CALENDAR_LOAD_PREVIOUS"')<source.indexOf('<ListWidget'));
-  assert.ok(source.indexOf('clickAction="CALENDAR_LOAD_NEXT"')>source.indexOf('</ListWidget>'));
-  assert.match(sync,/weeks:page\.weeks/);
-  assert.match(handler,/weeks:data\.weeks/);
-  assert.match(handler,/addedStart/);
-  assert.match(handler,/addedEnd/);
-  assert.match(handler,/\.\.\.cached\.weeks,\.\.\.chunk\.weeks/);
-  assert.doesNotMatch(handler,/if\(props\.widgetAction==='WIDGET_UPDATE'\)\{\s*try\{\s*const remote=await refreshFromGoogle/);
+  assert.doesNotMatch(source,/CALENDAR_LOAD_PREVIOUS|CALENDAR_LOAD_NEXT|olderWeeks|newerWeeks/);
+  assert.match(sync,/end\.setDate\(end\.getDate\(\)\+83\)/);
+  assert.match(handler,/end\.setDate\(end\.getDate\(\)\+83\)/);
+  assert.doesNotMatch(handler,/CALENDAR_LOAD_PREVIOUS|CALENDAR_LOAD_NEXT|extendCalendarWidgetRange/);
 });
 
 test('List has persistent chronological, type, period and completion filters while Today stays unfiltered',()=>{
