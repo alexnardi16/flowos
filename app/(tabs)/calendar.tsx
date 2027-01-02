@@ -62,7 +62,7 @@ export default function Calendar(){
 
   const weeks=useMemo(()=>{
     const now=new Date();
-    const syncEnd=google?.range?.endDate?new Date(`${google.range.endDate}T23:59:59`):new Date(now.getFullYear()+1,11,31);
+    const syncEnd=google?.range?.endYear===9999?now:google?.range?.endDate?new Date(`${google.range.endDate}T23:59:59`):new Date(now.getFullYear()+1,11,31);
     return buildCalendarTimeline(commitments,syncEnd,now).weeks;
   },[commitments,google]);
 
