@@ -356,7 +356,7 @@ test('Calendar app and widget show multi-day details on every intersected date',
   assert.match(widget, /const showDetails=true/);
 });
 
-test('Widget header actions use icons and Today widget completion uses a checkmark', () => {
+test('Widget header actions use icons, Today completion uses a checkmark, and Calendar has no Today shortcut', () => {
   const today = read('widgets/android/TodayWidget.tsx');
   const calendar = read('widgets/android/CalendarWidget.tsx');
   assert.match(today, /text="↻"/);
@@ -365,7 +365,7 @@ test('Widget header actions use icons and Today widget completion uses a checkma
   assert.match(calendar, /text="↻"/);
   assert.match(calendar, /text="🎙"/);
   assert.match(calendar, /text="\+"/);
-  assert.match(calendar, /text=\{labels\.today\}/);
+  assert.doesNotMatch(calendar, /clickAction="OPEN_TODAY"|accessibilityLabel=\{labels\.today\}/);
 });
 
 test('List search placeholder is concise and settings search has no category chips', () => {
