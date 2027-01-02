@@ -82,10 +82,10 @@ test('Android Calendar widget shows twelve weeks without previous/next paging co
   const source=fs.readFileSync('widgets/android/CalendarWidget.tsx','utf8');
   const sync=fs.readFileSync('lib/widgetSync.ts','utf8');
   const handler=fs.readFileSync('widget-task-handler.tsx','utf8');
-  assert.match(source,/<ListWidget style=\\{\\{ width: 'match_parent', height: 'match_parent'/);
+  assert.match(source,/<ListWidget style=\{\{ width: 'match_parent', height: 'match_parent'/);
   assert.doesNotMatch(source,/CALENDAR_LOAD_PREVIOUS|CALENDAR_LOAD_NEXT|olderWeeks|newerWeeks/);
-  assert.match(sync,/end\\.setDate\\(end\\.getDate\\(\\)\\+83\\)/);
-  assert.match(handler,/end\\.setDate\\(end\\.getDate\\(\\)\\+83\\)/);
+  assert.match(sync,/end\.setDate\(end\.getDate\(\)\+83\)/);
+  assert.match(handler,/end\.setDate\(end\.getDate\(\)\+83\)/);
   assert.doesNotMatch(handler,/CALENDAR_LOAD_PREVIOUS|CALENDAR_LOAD_NEXT|extendCalendarWidgetRange/);
 });
 
