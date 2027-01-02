@@ -12,7 +12,6 @@ import { getLanguage, widgetStrings } from './i18n';
 import { activitySourceKey } from './activityColors';
 import { colorWithOpacity, getWidgetAppearance, sourceAppearanceColor } from './widgetAppearance';
 
-const CALENDAR_WIDGET_RANGE_KEY='flowos-calendar-widget-range-v1';
 function widgetDateKey(date:Date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
 function initialCalendarWidgetRange(now:Date){
   const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
