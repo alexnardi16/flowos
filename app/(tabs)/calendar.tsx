@@ -2,7 +2,7 @@ import { FeedbackPressable as Pressable } from '@/components/FeedbackPressable';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Modal, ScrollView, type GestureResponderEvent } from 'react-native';
+import { Modal, ScrollView, TextInput, type GestureResponderEvent } from 'react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { Card, ScreenShell, palette } from '@/components/ui';
 import { QuickAddMenu } from '@/components/QuickAddMenu';
@@ -42,7 +42,7 @@ function sourceStyle(item:Commitment,sourceColors:Map<string,string>,greyComplet
 export default function Calendar(){
   const { language } = useLanguage();
   const commitments=useFlowStore(state=>state.commitments); const syncWithGoogle=useFlowStore(state=>state.syncWithGoogle);
-  const[manageId,setManageId]=useState<string|null>(null);const[showDatePicker,setShowDatePicker]=useState(false);const[pickerMonth,setPickerMonth]=useState(()=>new Date());
+  const[manageId,setManageId]=useState<string|null>(null);const[showDatePicker,setShowDatePicker]=useState(false);const[pickerMonth,setPickerMonth]=useState(()=>new Date());const[pickerYearInput,setPickerYearInput]=useState(String(new Date().getFullYear()));
   const[selectedDateOverride,setSelectedDateOverride]=useState<string|null>(null);
   const[google,setGoogle]=useState<GoogleWorkspaceStatus|null>(null);
   const[showCompletedCalendarEvents,setShowCompletedCalendarEvents]=useState(true);
@@ -106,7 +106,7 @@ export default function Calendar(){
 
   const strings=widgetStrings(language);
 
-  return <ScreenShell title={t('Calendario')} scrollRef={scrollRef} scrollProps={{onTouchStart:handleCalendarTouchStart,onTouchEnd:handleCalendarTouchEnd}} headerActions={<View style={styles.todayRow}><Pressable accessibilityRole="button" accessibilityLabel={t('Settimana precedente')} onPress={()=>moveSelectedDay(-7)} style={styles.navButton}><Ionicons name="chevron-back" size={19} color={palette.primary}/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Seleziona mese e anno')} onPress={()=>{setPickerMonth(new Date(`${selectedDateKey}T12:00:00`));setShowDatePicker(true);}} style={styles.monthButton}><Ionicons name="calendar-outline" size={14} color={palette.primary}/><Text style={styles.monthButtonText}>{new Date(`${selectedDateKey}T12:00:00`).toLocaleDateString(localeForLanguage(language),{month:'short',year:'numeric'})}</Text></Pressable><Pressable accessibilityRole="button" onPress={goToToday} style={styles.todayButton}><Text style={styles.todayButtonText}>{t('Oggi')}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Settimana successiva')} onPress={()=>moveSelectedDay(7)} style={styles.navButton}><Ionicons name="chevron-forward" size={19} color={palette.primary}/></Pressable><QuickAddMenu date={selectedDateKey} compact/></View>}>
+  return <ScreenShell title={t('Calendario')} scrollRef={scrollRef} scrollProps={{onTouchStart:handleCalendarTouchStart,onTouchEnd:handleCalendarTouchEnd}} headerActions={<View style={styles.todayRow}><Pressable accessibilityRole="button" accessibilityLabel={t('Settimana precedente')} onPress={()=>moveSelectedDay(-7)} style={styles.navButton}><Ionicons name="chevron-back" size={19} color={palette.primary}/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Seleziona mese e anno')} onPress={()=>{const selected=new Date(`${selectedDateKey}T12:00:00`);setPickerMonth(selected);setPickerYearInput(String(selected.getFullYear()));setShowDatePicker(true);}} style={styles.monthButton}><Ionicons name="calendar-outline" size={14} color={palette.primary}/><Text style={styles.monthButtonText}>{new Date(`${selectedDateKey}T12:00:00`).toLocaleDateString(localeForLanguage(language),{month:'short',year:'numeric'})}</Text></Pressable><Pressable accessibilityRole="button" onPress={goToToday} style={styles.todayButton}><Text style={styles.todayButtonText}>{t('Oggi')}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Settimana successiva')} onPress={()=>moveSelectedDay(7)} style={styles.navButton}><Ionicons name="chevron-forward" size={19} color={palette.primary}/></Pressable><QuickAddMenu date={selectedDateKey} compact/></View>}>
     <PersonalOccasionAssistant commitments={commitments} />
     
     {weeks.map((week,index)=>{
@@ -143,7 +143,7 @@ export default function Calendar(){
         <View style={styles.datePickerCard}>
           <View style={styles.datePickerHeader}>
             <Pressable accessibilityRole="button" accessibilityLabel={t('Mese precedente')} onPress={()=>setPickerMonth(current=>new Date(current.getFullYear(),current.getMonth()-1,1))} style={styles.datePickerNav}><Ionicons name="chevron-back" size={20} color={palette.primary}/></Pressable>
-            <Text style={styles.datePickerTitle}>{pickerMonth.toLocaleDateString(localeForLanguage(language),{month:'long',year:'numeric'})}</Text>
+            <View style={styles.datePickerMonthYear}><Text style={styles.datePickerTitle}>{pickerMonth.toLocaleDateString(localeForLanguage(language),{month:'long'})}</Text><TextInput accessibilityLabel={t('Anno')} value={pickerYearInput} onChangeText={value=>{const clean=value.replace(/[^0-9]/g,'').slice(0,4);setPickerYearInput(clean);if(clean.length===4){const year=Number(clean);if(year>=1&&year<=9999)setPickerMonth(current=>new Date(year,current.getMonth(),1));}}} keyboardType="number-pad" maxLength={4} selectTextOnFocus style={styles.datePickerYearInput}/></View>
             <Pressable accessibilityRole="button" accessibilityLabel={t('Mese successivo')} onPress={()=>setPickerMonth(current=>new Date(current.getFullYear(),current.getMonth()+1,1))} style={styles.datePickerNav}><Ionicons name="chevron-forward" size={20} color={palette.primary}/></Pressable>
           </View>
           <View style={styles.datePickerWeek}>{['L','M','M','G','V','S','D'].map((day,index)=><Text key={index} style={styles.datePickerWeekday}>{day}</Text>)}</View>
@@ -168,6 +168,8 @@ const styles=StyleSheet.create({
   datePickerCard:{width:'100%',maxWidth:360,borderRadius:22,padding:16,backgroundColor:palette.card,gap:12},
   datePickerHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   datePickerTitle:{fontSize:17,fontWeight:'800',color:palette.ink,textTransform:'capitalize'},
+  datePickerMonthYear:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8},
+  datePickerYearInput:{minWidth:62,paddingHorizontal:8,paddingVertical:7,borderRadius:9,backgroundColor:palette.soft,color:palette.ink,fontSize:16,fontWeight:'800',textAlign:'center'},
   datePickerNav:{width:44,height:44,borderRadius:12,backgroundColor:palette.soft,alignItems:'center',justifyContent:'center'},
   datePickerWeek:{flexDirection:'row'},datePickerWeekday:{width:'14.2857%',textAlign:'center',fontSize:12,fontWeight:'700',color:palette.muted,paddingVertical:6},
   datePickerGrid:{flexDirection:'row',flexWrap:'wrap'},

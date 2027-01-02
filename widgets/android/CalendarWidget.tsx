@@ -96,7 +96,6 @@ export function CalendarWidget({ weeks, isLoading=false, loadingProgress=0, lang
           <TextWidget text={labels.calendar} style={{ fontSize: 19, fontWeight: 'bold', color: textColor as any }} />
         </FlexWidget>
         <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <FlexWidget style={{ width: 30, height: 26, paddingHorizontal: 0, marginRight: 4, borderRadius: 13, backgroundColor:activeAction==='today'?buttonTextColor as any:buttonBackgroundColor as any,borderWidth:activeAction==='today'?2:0,borderColor:buttonBackgroundColor as any,justifyContent:'center',alignItems:'center' }} clickAction="CALENDAR_PAGE_TODAY" accessibilityLabel={labels.today}><TextWidget text={labels.today} style={{ fontSize: 9, fontWeight: 'bold', color:activeAction==='today'?buttonBackgroundColor as any:buttonTextColor as any }} /></FlexWidget>
           <FlexWidget style={{ width: 30, height: 26, marginRight: 4, borderRadius: 13, backgroundColor:activeAction==='sync'?buttonTextColor as any:buttonBackgroundColor as any,borderWidth:activeAction==='sync'?2:0,borderColor:buttonBackgroundColor as any,justifyContent:'center',alignItems:'center' }} clickAction="SYNC_GOOGLE" accessibilityLabel={labels.sync}>
             <TextWidget text="↻" style={{ fontSize: 18, fontWeight: 'bold', color:activeAction==='sync'?buttonBackgroundColor as any:buttonTextColor as any }} />
           </FlexWidget>

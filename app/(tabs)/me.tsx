@@ -86,6 +86,7 @@ export default function Me(){
   const[showLogs,setShowLogs]=useState(true);
   const[rangeStart,setRangeStart]=useState('');
   const[rangeEnd,setRangeEnd]=useState('');
+  const[syncAllPeriod,setSyncAllPeriod]=useState(false);
   const[notificationsEnabled,setNotificationsEnabled]=useState(true);
   const[notificationBusy,setNotificationBusy]=useState(false);
   const[notificationPermissionStatus,setNotificationPermissionStatus]=useState<'granted'|'denied'|'unknown'>('unknown');
@@ -146,7 +147,7 @@ export default function Me(){
 
   useEffect(()=>{void loadGoogle();const u=subscribeDiagnostics(e=>setLogs([...e].reverse()));return u;},[]);
   useEffect(()=>{let active=true;void (async()=>{try{const saved=await loadFlowOSAISettings(),keyExists=await hasFlowOSAIAPIKey(saved.provider);if(!active)return;setFlowosAISettings(saved);setFlowosAIKeySaved(keyExists);}catch(e){if(active)setFlowosAIStatus(e instanceof Error?e.message:'Impossibile caricare FlowOS AI.');}})();return()=>{active=false;};},[session?.user.id]);
-  useEffect(()=>{if(google?.range){const toInput=(v:string)=>{const[d,m,y]=v.split('/');return `${d}-${m}-${y}`;};setRangeStart(toInput(google.range.labelStart));setRangeEnd(toInput(google.range.labelEnd));}},[google?.range?.labelStart,google?.range?.labelEnd]);
+  useEffect(()=>{if(google?.range){const allPeriod=google.range.startYear===1&&google.range.endYear===9999;setSyncAllPeriod(allPeriod);if(!allPeriod){const toInput=(v:string)=>{const[d,m,y]=v.split('/');return `${d}-${m}-${y}`;};setRangeStart(toInput(google.range.labelStart));setRangeEnd(toInput(google.range.labelEnd));}}},[google?.range?.labelStart,google?.range?.labelEnd,google?.range?.startYear,google?.range?.endYear]);
   useEffect(()=>{const u=subscribeToSyncProgress(p=>{setProgress(p.percent);setStage(p.stage);});return u;},[]);
   useEffect(()=>{void getWidgetAppearance().then(setWidgetAppearance);},[]);
 
@@ -249,8 +250,10 @@ export default function Me(){
     const iso=(v:string)=>{const[d,m,y]=v.split('-');return d&&m&&y?`${y}-${m}-${d}`:null;};
     const start=iso(rangeStart),end=iso(rangeEnd);
     if(!start||!end){showAlert('Google Workspace','Usa il formato GG-MM-AAAA.');return;}
-    await run(async()=>{await setSyncRange(start,end);});
+    await run(async()=>{await setSyncRange(start,end,false);});
   }
+  async function saveAllPeriod(){setSyncAllPeriod(true);await run(async()=>{await setSyncRange(null,null,true);});}
+  async function saveCustomPeriod(){setSyncAllPeriod(false);await run(async()=>{await setSyncRange(null,null,false);});}
 
   async function toggleNotifications(value:boolean){
     if(notificationBusy)return;
@@ -415,8 +418,12 @@ export default function Me(){
 
     <Card style={{display:showSettingsSection('google','google sincronizzazione calendario tasks intervallo')?'flex':'none'}}>
       <Text style={styles.label}>{t('Sincronizzazione con Google')}</Text>
-      <Text style={styles.meta}>{t('Intervallo importazione:')} {google?.range?`${google.range.labelStart} → ${google.range.labelEnd}`:t('caricamento…')}</Text>
-      <View style={styles.inline}><TextInput value={rangeStart} onChangeText={setRangeStart} placeholder={t('GG-MM-AAAA')} style={styles.input}/><TextInput value={rangeEnd} onChangeText={setRangeEnd} placeholder="GG-MM-AAAA" style={styles.input}/><Button secondary label={t('Salva')} onPress={()=>{void saveRange();}}/></View>
+      <Text style={styles.meta}>{t('Scegli quali dati importare da Google Calendar e Google Tasks.')}</Text>
+      <View style={styles.actions}><Button style={styles.actionButton} secondary={!syncAllPeriod} label={t('Intervallo personalizzato')} onPress={()=>{void saveCustomPeriod();}} disabled={busy}/><Button style={styles.actionButton} secondary={syncAllPeriod} label={t('Tutto il periodo')} onPress={()=>{void saveAllPeriod();}} disabled={busy}/></View>
+      {syncAllPeriod?<Text style={styles.meta}>{t('Importa tutti gli elementi disponibili nei calendari e nelle liste Google Tasks selezionati, senza limiti di data.')}</Text>:<>
+        <Text style={styles.meta}>{t('Intervallo importazione:')} {google?.range?`${google.range.labelStart} → ${google.range.labelEnd}`:t('caricamento…')}</Text>
+        <View style={styles.inline}><TextInput value={rangeStart} onChangeText={setRangeStart} placeholder={t('GG-MM-AAAA')} style={styles.input}/><TextInput value={rangeEnd} onChangeText={setRangeEnd} placeholder="GG-MM-AAAA" style={styles.input}/><Button secondary label={t('Salva')} onPress={()=>{void saveRange();}}/></View>
+      </>}
       {(connected||reconnecting)?<>
         <Text style={styles.item}>{friendlyCalendarName(google?.connection?.google_email??t('Account Google'),google?.connection?.google_email,language)}</Text>
         <View style={styles.syncStatusRow}><View style={[styles.syncStatusDot,{backgroundColor:syncStatusColor}]}/><Text style={styles.meta}>{reconnecting?t('Ricollegamento Google in corso…'):`${t('Stato:')} ${google?.connection?.last_sync_status?t(google.connection.last_sync_status):''} · ${t('Ultima:')} ${syncDate(google?.connection?.last_sync_at,language)}`}</Text></View>

@@ -74,7 +74,7 @@ export async function syncGoogleRemote(){
 export async function deleteLegacyGoogleMemoryBackup(){return invoke({action:'memory-backup-delete'},0);}
 export async function saveGoogleAppDataBackup(backup:unknown){return invoke({action:'settings-backup-save',backup},0);}
 export async function loadGoogleAppDataBackup():Promise<unknown>{const result=await invoke({action:'settings-backup-load'},0);return result?.backup;}
-export async function disconnectGoogleWorkspace(){return invoke({action:'disconnect'});}export async function setSyncRange(startDate:string|null,endDate:string|null){return invoke({action:'set-sync-range',startDate,endDate});}export function friendlyCalendarName(name:string,ownEmail?:string|null,language:Language=getCurrentLanguage()){
+export async function disconnectGoogleWorkspace(){return invoke({action:'disconnect'});}export async function setSyncRange(startDate:string|null,endDate:string|null,allPeriod=false){return invoke({action:'set-sync-range',startDate,endDate,allPeriod});}export function friendlyCalendarName(name:string,ownEmail?:string|null,language:Language=getCurrentLanguage()){
 
   const normalized=name.trim().toLowerCase();
   const names:Record<string,Record<Language,string>>={
