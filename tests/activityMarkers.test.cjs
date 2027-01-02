@@ -26,7 +26,7 @@ test('marker formatting replaces old marker choices instead of accumulating conf
 test('leading whitespace and multiple markers are parsed consistently', () => {
   assert.deepEqual(parseActivityTitle(' 👤  🌍  💻  Studiare'), {
     title: 'Studiare',
-    markers: { people: 'solo', place: 'anywhere', timeOfDay: null, online: true, travel: false },
+    markers: { people: 'solo', place: 'anywhere', timeOfDay: null, duration: null, online: true, travel: false },
   });
 });
 
