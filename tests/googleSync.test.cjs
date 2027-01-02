@@ -4,7 +4,7 @@ test('Google Tasks sync imports completed and deleted tasks, including tasks wit
   const source=fs.readFileSync('supabase/functions/google-sync-worker/index.ts','utf8');
   assert.match(source,/showCompleted:"true"/);
   assert.match(source,/showDeleted:"true"/);
-  assert.match(source,/const rows=items\.map\(\(t:any\)=>/);
+  assert.match(source,/const filtered=allPeriod\?items:items\.filter\(\(t:any\)=>!t\.due\|\|/);\n  assert.match(source,/const rows=filtered\.map\(\(t:any\)=>/);
   assert.match(source,/status:t\.status==="completed"\?"completed":"active"/);
   assert.match(source,/deleted_at:t\.deleted\?now\(\):null/);
 });
